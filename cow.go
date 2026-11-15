@@ -491,125 +491,131 @@ func abs(x int) int {
 	return x
 }
 
+const maxGrassSearchSteps int8 = 3
+
 func findReachableGrass(u *unit, bState *battleState) (point, bool) {
-	scan := scanReachableGrassBFS(u, bState, 3)
+	foundGrass := findReachableGrassBFS(u, bState, maxGrassSearchSteps)
 
 	switch {
-	case len(scan.full1) > 0:
-		return scan.full1[rng.Intn(len(scan.full1))], true
-	case len(scan.grazed1) > 0:
-		return scan.grazed1[rng.Intn(len(scan.grazed1))], true
-	case len(scan.full2) > 0:
-		return scan.full2[rng.Intn(len(scan.full2))], true
-	case len(scan.grazed2) > 0:
-		return scan.grazed2[rng.Intn(len(scan.grazed2))], true
-	case len(scan.full3) > 0:
-		return scan.full3[rng.Intn(len(scan.full3))], true
-	case len(scan.grazed3) > 0:
-		return scan.grazed3[rng.Intn(len(scan.grazed3))], true
-	case len(scan.fallback) > 0:
-		return scan.fallback[rng.Intn(len(scan.fallback))], true
+	case len(foundGrass.full1) > 0:
+		return foundGrass.full1[rng.Intn(len(foundGrass.full1))], true
+	case len(foundGrass.grazed1) > 0:
+		return foundGrass.grazed1[rng.Intn(len(foundGrass.grazed1))], true
+	case len(foundGrass.full2) > 0:
+		return foundGrass.full2[rng.Intn(len(foundGrass.full2))], true
+	case len(foundGrass.grazed2) > 0:
+		return foundGrass.grazed2[rng.Intn(len(foundGrass.grazed2))], true
+	case len(foundGrass.full3) > 0:
+		return foundGrass.full3[rng.Intn(len(foundGrass.full3))], true
+	case len(foundGrass.grazed3) > 0:
+		return foundGrass.grazed3[rng.Intn(len(foundGrass.grazed3))], true
+	case len(foundGrass.fallback) > 0:
+		return foundGrass.fallback[rng.Intn(len(foundGrass.fallback))], true
 	default:
 		return point{}, false
 	}
 }
 
-type bfsGrassNode struct {
-	x, y  int8
-	depth int8
+type tileSearchState struct {
+	x, y     int8
+	cowSteps int8
 }
 
-type grassScanResult struct {
+type categorizedGrass struct {
 	full1, full2, full3       []point
 	grazed1, grazed2, grazed3 []point
 	fallback                  []point
 }
 
-func scanReachableGrassBFS(u *unit, bState *battleState, maxDepth int8) grassScanResult {
-	var res grassScanResult
+func findReachableGrassBFS(u *unit, bState *battleState, maxCowSteps int8) categorizedGrass {
+	var collectedTiles categorizedGrass
 
 	// Siatka 7x7 wokół krowy
-	var visited [7][7]bool
-	visited[3][3] = true // bieżące położenie krowy
+	var cowCheckedTiles [7][7]bool
+	cowCheckedTiles[3][3] = true // bieżące położenie krowy
 
-	queue := make([]bfsGrassNode, 0, 49)
-	queue = append(queue, bfsGrassNode{x: int8(u.X), y: int8(u.Y), depth: 0})
+	tilesToCheck := make([]tileSearchState, 0, 49)
+	tilesToCheck = append(tilesToCheck, tileSearchState{x: int8(u.X), y: int8(u.Y), cowSteps: 0})
 
-	for len(queue) > 0 {
-		curr := queue[0]
-		queue = queue[1:]
+	for len(tilesToCheck) > 0 {
+		currentTilePosition := tilesToCheck[0]
+		tilesToCheck = tilesToCheck[1:]
 
 		// jeśli zaszliśmy za daleko, to pomijamy
-		if curr.depth >= maxDepth {
+		if currentTilePosition.cowSteps >= maxCowSteps {
 			continue
 		}
 
-		nextDepth := curr.depth + 1
+		nextCowSteps := currentTilePosition.cowSteps + 1
 
-		for dy := int8(-1); dy <= 1; dy++ {
-			for dx := int8(-1); dx <= 1; dx++ {
+		for columnStep := int8(-1); columnStep <= 1; columnStep++ {
+			for rowStep := int8(-1); rowStep <= 1; rowStep++ {
 				// jeśli jesteśmy na miejscu szukającej krowy, to pomijamy
-				if dx == 0 && dy == 0 {
+				if rowStep == 0 && columnStep == 0 {
 					continue
 				}
 
-				nx := curr.x + dx
-				ny := curr.y + dy
+				// Współrzędne pola/kafelka na planszy; bezwzględna współrzędna
+				globalX := currentTilePosition.x + rowStep
+				globalY := currentTilePosition.y + columnStep
 
-				relX := nx - int8(u.X) + 3
-				relY := ny - int8(u.Y) + 3
+				// Współrzędna względem krowy; względna współrzędna;
+				// Pilnuje, czy wychodzimy poza kwadrat 7na7
+				localX := globalX - int8(u.X) + 3
+				localY := globalY - int8(u.Y) + 3
 
-				// Ograniczenie aby nie wyjść poza visited
-				if relX < 0 || relX >= 7 || relY < 0 || relY >= 7 {
+				// Ograniczenie aby nie wyjść poza przeszukiwany obszar
+				if localX < 0 || localX >= 7 || localY < 0 || localY >= 7 {
 					continue
 				}
 
-				// Bez powtórzeń
-				if visited[relX][relY] {
+				// Już odwiedzone kafelki pomijamy
+				if cowCheckedTiles[localX][localY] {
 					continue
 				}
 
-				visited[relX][relY] = true
+				// Oznaczamy kafelek jako odwiedzony
+				cowCheckedTiles[localX][localY] = true
 
-				// Sprawdzenie, czy można tam stanąć
-				if !bState.Board.isValidWalkableTile(nx, ny) || bState.Board.Tiles[nx][ny].IsBurning {
+				// Sprawdzenie, czy można na nim stanąć
+				if !bState.Board.isValidWalkableTile(globalX, globalY) || bState.Board.Tiles[globalX][globalY].IsBurning {
 					continue
 				}
 
-				pt := point{X: uint8(nx), Y: uint8(ny)}
-				res.fallback = append(res.fallback, pt)
+				candidatePoint := point{X: uint8(globalX), Y: uint8(globalY)}
+				collectedTiles.fallback = append(collectedTiles.fallback, candidatePoint)
 
 				// Podział kafelka według soczystości trawy
-				electedTile := &bState.Board.Tiles[nx][ny]
+				electedTile := &bState.Board.Tiles[globalX][globalY]
 				if isGrass(electedTile.TextureID) {
 					if !electedTile.IsGrazed {
-						switch nextDepth {
+						switch nextCowSteps {
 						case 1:
-							res.full1 = append(res.full1, pt)
+							collectedTiles.full1 = append(collectedTiles.full1, candidatePoint)
 						case 2:
-							res.full2 = append(res.full2, pt)
+							collectedTiles.full2 = append(collectedTiles.full2, candidatePoint)
 						case 3:
-							res.full3 = append(res.full3, pt)
+							collectedTiles.full3 = append(collectedTiles.full3, candidatePoint)
 						}
 					} else if uint16(electedTile.GrazedOverlayID) == spriteGrassGrazed {
-						switch nextDepth {
+						switch nextCowSteps {
 						case 1:
-							res.grazed1 = append(res.grazed1, pt)
+							collectedTiles.grazed1 = append(collectedTiles.grazed1, candidatePoint)
 						case 2:
-							res.grazed2 = append(res.grazed2, pt)
+							collectedTiles.grazed2 = append(collectedTiles.grazed2, candidatePoint)
 						case 3:
-							res.grazed3 = append(res.grazed3, pt)
+							collectedTiles.grazed3 = append(collectedTiles.grazed3, candidatePoint)
 						}
 					}
 				}
 
-				// Do kolejki dodajemy wyłącznie węzły przechodnie dla następnych kroków
-				queue = append(queue, bfsGrassNode{x: nx, y: ny, depth: nextDepth})
+				// Dodajemy wyłącznie kafelki przechodnie i mieszczące się w planszy
+				tilesToCheck = append(tilesToCheck, tileSearchState{x: globalX, y: globalY, cowSteps: nextCowSteps})
 			}
 		}
 	}
 
-	return res
+	return collectedTiles
 }
 
 // @reminder: używam tej funkcji w miejscu, które już gwarantuje, że u.Exists.
