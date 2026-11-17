@@ -69,24 +69,26 @@ func (u *unit) idleCow() {
 
 // Faza 1: Logika związana z oborą.
 func (u *unit) milkCowPhase(pathfindingBudget int, bState *battleState) {
-	barnX, barnY, isSpotFree := findNearestBarnMilkingSpot(u, bState)
-
-	// A. Nie znaleziono żadnej obory
-	if !isSpotFree {
-		u.setIdleWithReason("brak obory")
-
-		return
+	// 0. Czy krowa ma przypisaną oborę?
+	// 0a. Jeżeli tak to idziesz w u.BelongsTo[2]
+	// 0b. Przypisujesz się do najbliższej obory
+	// 1a. Miejsce dojenia jest wolne - wchodzisz tam i się doisz
+	// 1b. Miejsce dojenia jest zajęte - findNearestAvailableWaitingSpot
+	//
+	// W ten sposób pozbywamy się kolejki, ID krowy narzuci naturalną kolejność.
+	// W końcu wszystko idzie po liście a nie równolegle.
+	if u.BelongsTo == nil {
+		// 0b
+		// @todo: wybranie nowej obory
 	}
 
-	// B. Krowa jest na miejscu dojenia
-	if u.X == barnX && u.Y == barnY {
+	// 0a. Idziemy się doić
+	u.addAndMove(pathfindingBudget, cmdUMove, u.BelongsTo.OccupiedTiles[2].X, u.BelongsTo.OccupiedTiles[2].Y, 0, bState, "Idę do obory (wolne")
+
+	if u.X == u.BelongsTo.OccupiedTiles[2].X && u.Y == u.BelongsTo.OccupiedTiles[2].Y {
 		u.performMilkingAction(pathfindingBudget, bState)
-
-		return
 	}
-
-	// C. Krowa musi dojść do obory (lub do kolejki)
-	u.moveToBarnOrQueue(pathfindingBudget, bState, barnX, barnY, isSpotFree)
+	// @todo: krowa podchodzi do obory, ale nie zarzuca chęci bycia wydojoną
 }
 
 // Faza 2 i 3: Logika wypasania
@@ -227,7 +229,7 @@ func (u *unit) joinMilkingQueue(pathfindingBudget int, bState *battleState, barn
 	u.State = stateWaiting
 
 	// 2. Znajdź miejsce fizyczne w poczekalni (wokół obory)
-	waitX, waitY, foundWaitingSpot := findNearestAvailableWaitingSpot(barnX, barnY, bState, u.ID)
+	waitingPoint, foundWaitingSpot := findNearestAvailableWaitingSpot(barnX, barnY, bState, u)
 
 	if !foundWaitingSpot {
 		u.setIdleWithReason("brak miejsca w poczekalni")
@@ -238,8 +240,8 @@ func (u *unit) joinMilkingQueue(pathfindingBudget int, bState *battleState, barn
 	}
 
 	// 3. Sprawdź czy już tam stoi
-	distToWaitingSpot := int(math.Abs(float64(u.X-waitX)) + math.Abs(float64(u.Y-waitY)))
-	isAtWaitingSpot := u.X == waitX && u.Y == waitY
+	distToWaitingSpot := int(math.Abs(float64(u.X-waitingPoint.X)) + math.Abs(float64(u.Y-waitingPoint.Y)))
+	isAtWaitingSpot := u.X == waitingPoint.X && u.Y == waitingPoint.Y
 
 	if isAtWaitingSpot || (distToWaitingSpot <= 1 && u.Command == cmdUIdle) {
 		// Stoi grzecznie i czeka
@@ -250,11 +252,11 @@ func (u *unit) joinMilkingQueue(pathfindingBudget int, bState *battleState, barn
 	}
 
 	// 4. Idź do miejsca w kolejce
-	hasCorrectMoveCommand := u.Command == cmdUMove && u.Target.Position.X == waitX && u.Target.Position.Y == waitY
+	hasCorrectMoveCommand := u.Command == cmdUMove && u.Target.Position.X == waitingPoint.X && u.Target.Position.Y == waitingPoint.Y
 	if hasCorrectMoveCommand {
 		u.move(pathfindingBudget, bState)
 	} else {
-		u.addAndMove(pathfindingBudget, cmdUMove, waitX, waitY, 0, bState, "Idę do poczekalni.")
+		u.addAndMove(pathfindingBudget, cmdUMove, waitingPoint.X, waitingPoint.Y, 0, bState, "Idę do poczekalni.")
 	}
 }
 
@@ -387,14 +389,14 @@ func findNearestBarnMilkingSpot(u *unit, bState *battleState) (uint8, uint8, boo
 	if u.BelongsTo != nil {
 		homeBarn := u.BelongsTo
 		if homeBarn.Exists && homeBarn.Type == buildingBarn {
-			x, y := homeBarn.getMilkingSpotCoords()
+			milkingSpot := homeBarn.OccupiedTiles[2]
 
 			// Sprawdzamy zajętość w Tiles
-			currentTile := &bState.Board.Tiles[x][y]
+			currentTile := &bState.Board.Tiles[milkingSpot.X][milkingSpot.Y]
 			occupant := currentTile.Unit
 			// Wolne jeśli nikogo nie ma LUB stoi tam ta sama krowa
 			isFree := occupant == nil || occupant.ID == u.ID
-			return x, y, isFree
+			return milkingSpot.X, milkingSpot.Y, isFree
 		}
 	}
 	// 2. Jeśli nie ma domu (lub zniszczony), szukaj globalnie
@@ -412,14 +414,14 @@ func findClosestBarnGlobally(u *unit, bState *battleState) (uint8, uint8, bool) 
 		if bld == nil || !bld.Exists || bld.Type != buildingBarn || bld.Owner != u.Owner || bld.IsUnderConstruction {
 			continue
 		}
-		x, y := bld.getMilkingSpotCoords()
-		dist := int(math.Abs(float64(u.X-x)) + math.Abs(float64(u.Y-y)))
+		milkingSpot := bld.OccupiedTiles[2]
+		dist := int(math.Abs(float64(u.X-milkingSpot.X)) + math.Abs(float64(u.Y-milkingSpot.Y)))
 
 		if dist < minDist {
 			minDist = dist
-			closestX, closestY = x, y
+			closestX, closestY = milkingSpot.X, milkingSpot.Y
 
-			currentTile := &bState.Board.Tiles[x][y]
+			currentTile := &bState.Board.Tiles[milkingSpot.X][milkingSpot.Y]
 			occupant := currentTile.Unit
 			isSpotFree = occupant == nil || occupant.ID == u.ID
 		}
@@ -427,68 +429,11 @@ func findClosestBarnGlobally(u *unit, bState *battleState) (uint8, uint8, bool) 
 	return closestX, closestY, isSpotFree
 }
 
-// Zwraca koordynaty wejścia do obory (Naprawione, aby wskazywały punkt PRZED, jeśli potrzeba,
-// ale przy nowym odnajdywaniu drogi wchodzimy do środka, więc używamy logiki minX/maxY).
-func (bld *building) getMilkingSpotCoords() (uint8, uint8) {
-	minX, maxY := uint8(math.MaxUint8), uint8(0)
-	for _, currentTile := range bld.OccupiedTiles {
-		if currentTile.X < minX {
-			minX = currentTile.X
-		}
-
-		if currentTile.Y > maxY {
-			maxY = currentTile.Y
-		}
-	}
-	// Zwracamy lewy dolny róg samej konstrukcji.
-	// Dzięki isWalkableUnit w pathfinding.go krowa tam wejdzie.
-	return minX, maxY
-}
-
-// Szuka wolnego miejsca w pobliżu obory (spiralnie), żeby krowy nie stały na sobie
-func findNearestAvailableWaitingSpot(targetX, targetY uint8, bState *battleState, myUnitID unitID) (uint8, uint8, bool) {
-	// Radius w pętli niech będzie int, łatwiej się operuje
-	for radius := 1; radius <= 5; radius++ {
-		for dx := -radius; dx <= radius; dx++ {
-			for dy := -radius; dy <= radius; dy++ {
-
-				// Twoja optymalizacja (tylko ramka) - bez zmian, ale używamy int-math zamiast float
-				if abs(dx) != radius && abs(dy) != radius {
-					continue
-				}
-
-				// KLUCZOWE: Rzutujemy na int przed dodaniem ujemnego dx/dy
-				calcX := int(targetX) + dx
-				calcY := int(targetY) + dy
-
-				// Sprawdzamy granice na intach (zabezpieczenie przed ujemnymi i wyjściem poza planszę)
-				if calcX < 0 || calcX >= int(boardMaxX) || calcY < 0 || calcY >= int(boardMaxY) {
-					continue
-				}
-
-				// Teraz bezpiecznie wracamy na uint8
-				x, y := uint8(calcX), uint8(calcY)
-
-				tile := &bState.Board.Tiles[x][y]
-
-				// Reszta logiki bez zmian...
-				isOccupied := tile.Unit != nil && tile.Unit.ID != myUnitID
-				if isWalkable(bState.Board, x, y) && !isOccupied && tile.Building == nil {
-					return x, y, true
-				}
-			}
-		}
-	}
-
-	return 0, 0, false
-}
-
-func abs(x int) int {
-	if x < 0 {
-		return -x
-	}
-
-	return x
+// @reminder: powinno być od 3 do 5 krów na jedną oborę, sąsiadujących pól 16.
+// @reminder: nie wiem jak zachowa się przy niepowodzeniu. Jeszcze nie usuwam otuliny pomimo tego, że raczej zbędna.
+// 17.11.2026
+func findNearestAvailableWaitingSpot(targetX, targetY uint8, bState *battleState, u *unit) (point, bool) {
+	return bState.Board.electSpawnTile(u.BelongsTo)
 }
 
 const maxGrassSearchSteps int8 = 3
