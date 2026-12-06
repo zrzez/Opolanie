@@ -87,6 +87,8 @@ func (u *unit) milkCowPhase(pathfindingBudget int, bState *battleState) {
 
 	if u.X == u.BelongsTo.OccupiedTiles[2].X && u.Y == u.BelongsTo.OccupiedTiles[2].Y {
 		u.performMilkingAction(pathfindingBudget, bState)
+
+		return
 	}
 	// @todo: krowa podchodzi do obory, ale nie zarzuca chęci bycia wydojoną
 }
@@ -161,16 +163,6 @@ func (u *unit) tryEatGrass(bState *battleState) bool {
 
 // Szuka nowej trawy i wydaje rozkaz ruchu.
 func (u *unit) findNewPasture(pathfindingBudget int, bState *battleState) {
-	/*originX, originY, ok := u.getGrazingAnchorPoint()
-	if !ok {
-		return
-	}
-
-	// Użycie deterministycznego algorytmu BFS
-	// Szuka najbliższej trawy, do której DA SIĘ dojść
-
-	grassX, grassY, found := findReachableGrass(u, bState, originX, originY, grazingRadius)*/
-
 	//   ↓↓ zwraca true dla „fallback” czyli braku trawy do wypasania krowy!
 	//   ↓↓ czyli jest niekonsekwencja z dalszą częścią kodu.
 	grassTile, found := findReachableGrass(u, bState)
@@ -229,7 +221,7 @@ func (u *unit) joinMilkingQueue(pathfindingBudget int, bState *battleState, barn
 	u.State = stateWaiting
 
 	// 2. Znajdź miejsce fizyczne w poczekalni (wokół obory)
-	waitingPoint, foundWaitingSpot := findNearestAvailableWaitingSpot(barnX, barnY, bState, u)
+	waitingPoint, foundWaitingSpot := findNearestAvailableWaitingSpot(bState, u)
 
 	if !foundWaitingSpot {
 		u.setIdleWithReason("brak miejsca w poczekalni")
@@ -432,7 +424,7 @@ func findClosestBarnGlobally(u *unit, bState *battleState) (uint8, uint8, bool) 
 // @reminder: powinno być od 3 do 5 krów na jedną oborę, sąsiadujących pól 16.
 // @reminder: nie wiem jak zachowa się przy niepowodzeniu. Jeszcze nie usuwam otuliny pomimo tego, że raczej zbędna.
 // 17.11.2026
-func findNearestAvailableWaitingSpot(targetX, targetY uint8, bState *battleState, u *unit) (point, bool) {
+func findNearestAvailableWaitingSpot(bState *battleState, u *unit) (point, bool) {
 	return bState.Board.electSpawnTile(u.BelongsTo)
 }
 
