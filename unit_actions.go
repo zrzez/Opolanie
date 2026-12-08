@@ -202,6 +202,8 @@ func (u *unit) castMagicShield() {
 	}
 }
 
+// @reminder: być może będzie to źródło błędów „w tym samym czasie X rzuci
+// to ten sam bufor jest nadpisywany”.
 var magicShowerProjsBuffer = make([]*projectile, 3)
 
 // Metoda odpowiedzialna za gromobicie i deszcz ognia.

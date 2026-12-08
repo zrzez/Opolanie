@@ -59,15 +59,16 @@ type unitStats struct {
 }
 
 const (
-	stateIdle         unitState = iota // bezczynność
-	stateMoving                        // ruch
-	stateAttacking                     // napaść
-	stateRepairing                     // naprawa
-	stateBuilding                      // praca na budowie
-	stateGrazing                       // wypasanie, dotyczy tylko krów
-	stateCastingSpell                  // rzucanie czarów
-	stateWaiting                       // oczekiwanie, jeżeli przytkana jest droga
-	stateMilking                       // dojenie krowy, ew. oczekiwanie w kolejce na dojenie
+	stateIdle              unitState = iota // bezczynność
+	stateMoving                             // ruch
+	stateAttacking                          // napaść
+	stateRepairing                          // naprawa
+	stateBuilding                           // praca na budowie
+	stateGrazing                            // wypasanie, dotyczy tylko krów
+	stateCastingSpell                       // rzucanie czarów
+	stateWaiting                            // oczekiwanie, jeżeli przytkana jest droga
+	stateMilking                            // dojenie krowy
+	stateWaitingForMilking                  // krowa czeka grzecznie na dojenie
 )
 
 type animationType uint8

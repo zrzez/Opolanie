@@ -740,6 +740,10 @@ func (u *unit) handleBuildingTarget(targetedBuilding *building, bState *battleSt
 }
 
 func (u *unit) handleTargetReached(bState *battleState) {
+	if u.Command == cmdBMilking {
+		return
+	}
+
 	u.clearPath()
 
 	switch u.Command {
@@ -757,6 +761,8 @@ func (u *unit) handleTargetReached(bState *battleState) {
 		u.AnimationCounter = 0
 	case cmdUBuild, cmdURepair:
 		u.work(bState)
+	case cmdBMilking:
+		return // @reminder: próba odkorkowania krów
 	default:
 		u.setIdle()
 	}

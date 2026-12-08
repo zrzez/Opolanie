@@ -207,6 +207,8 @@ func (board *boardData) isValidWalkableTile(x, y int8) bool {
 	return currentTile.IsWalkable && currentTile.Unit == nil && currentTile.Building == nil
 }
 
+// @reminder: to może być źródłem błędów przy bardziej wymagających przypadkach.
+// Pewnie będę musiał to zmienić z globalnego na lokalny wycinek wewnątrz funkcji
 var bldNeighboorBuffer = make([]point, 16)
 
 func (board *boardData) bldNeighborCoords(bld *building) []point {

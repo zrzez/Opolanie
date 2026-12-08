@@ -296,6 +296,9 @@ func (u *unit) move(pathfindingBudget int, bState *battleState) {
 }
 
 func (u *unit) handleMovementTargetReached(bState *battleState) {
+	if u.Command == cmdBMilking {
+		return
+	}
 	// @todo: ogarnij, czy nie powinienem Target.position zastąpić u.Approach
 	if u.State == stateMoving && u.X == u.Target.Position.X && u.Y == u.Target.Position.Y {
 		u.handleTargetReached(bState)

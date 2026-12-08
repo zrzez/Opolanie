@@ -140,7 +140,7 @@ func (u *unit) ensureDelayIsSet() {
 	if u.State == stateAttacking {
 		return
 	}
-	if u.State != stateWaiting && u.State != stateIdle && u.Delay == 0 {
+	if u.State != stateWaiting && u.State != stateIdle && u.State != stateWaitingForMilking && u.Delay == 0 {
 		fmt.Print("DUPA ZAPOMŁES USTAWIĆ DELAY!!!!\n")
 		u.Delay = u.MaxDelay
 	}

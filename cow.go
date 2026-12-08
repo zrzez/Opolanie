@@ -10,7 +10,6 @@ import (
 
 // Konfiguracja zachowania krowy.
 const (
-	grazingRadius         = 12  // Promień pastwiska od obory
 	eatingDelay           = 12  // Czas trwania jedzenia jednej kępki
 	fullUdderAmount       = 100 // Pojemność wymion
 	milkingSpeed    uint8 = 3   // celuję w 1,6 sekundy dojenia
@@ -67,30 +66,136 @@ func (u *unit) idleCow() {
 	}
 }
 
-// Faza 1: Logika związana z oborą.
-func (u *unit) milkCowPhase(pathfindingBudget int, bState *battleState) {
-	// 0. Czy krowa ma przypisaną oborę?
-	// 0a. Jeżeli tak to idziesz w u.BelongsTo[2]
-	// 0b. Przypisujesz się do najbliższej obory
-	// 1a. Miejsce dojenia jest wolne - wchodzisz tam i się doisz
-	// 1b. Miejsce dojenia jest zajęte - findNearestAvailableWaitingSpot
-	//
-	// W ten sposób pozbywamy się kolejki, ID krowy narzuci naturalną kolejność.
-	// W końcu wszystko idzie po liście a nie równolegle.
-	if u.BelongsTo == nil {
-		// 0b
-		// @todo: wybranie nowej obory
-	}
-
-	// 0a. Idziemy się doić
-	u.addAndMove(pathfindingBudget, cmdUMove, u.BelongsTo.OccupiedTiles[2].X, u.BelongsTo.OccupiedTiles[2].Y, 0, bState, "Idę do obory (wolne")
-
-	if u.X == u.BelongsTo.OccupiedTiles[2].X && u.Y == u.BelongsTo.OccupiedTiles[2].Y {
-		u.performMilkingAction(pathfindingBudget, bState)
-
+func (u *unit) milkMove(pathfindingBudget int, bState *battleState) {
+	if u.X == u.Approach.X && u.Y == u.Approach.Y {
 		return
 	}
-	// @todo: krowa podchodzi do obory, ale nie zarzuca chęci bycia wydojoną
+
+	if len(u.Path) == 0 || u.PathIndex >= len(u.Path) {
+		if pathfindingBudget >= maxPathfindingBudget {
+			return
+		}
+		path := findPath(bState.Board, u, u.X, u.Y, u.Approach.X, u.Approach.Y, u.Path)
+		if path == nil {
+			return
+		}
+		u.Path = path
+		u.PathIndex = 1
+	}
+
+	if u.PathIndex >= len(u.Path) {
+		return
+	}
+
+	next := u.Path[u.PathIndex]
+	if u.canMoveTo(next.X, next.Y, bState.Board) {
+		u.executeMove(next.X, next.Y, bState.Board)
+		u.Delay = u.MaxDelay
+		u.NoMoveTicks = 0
+	}
+	// zablokowane? nic nie robimy
+}
+
+// Faza 1: Logika związana z oborą.
+func (u *unit) milkCowPhase(pathfindingBudget int, bState *battleState) {
+	// 0. Sprawdzamy, czy jest obora
+	if u.BelongsTo == nil || !u.BelongsTo.Exists {
+		u.electNewBarn(bState)
+
+		if u.BelongsTo == nil {
+			u.setIdleWithReason("brak swojskiej obory")
+
+			return
+		}
+	}
+
+	milkingSpot := u.BelongsTo.OccupiedTiles[2]
+	spotTile := &bState.Board.Tiles[milkingSpot.X][milkingSpot.Y]
+
+	isSpotFree := spotTile.Unit == nil || spotTile.Unit.ID == u.ID
+	isOnSpot := u.X == spotTile.X && u.Y == spotTile.Y
+	isAtApproach := u.X == u.Approach.X && u.Y == u.Approach.Y
+
+	switch u.State {
+	case stateMilking:
+		// Jesteśmy w oborze i jest wszystko dobrze
+		u.performMilkingAction(pathfindingBudget, bState)
+	case stateMoving:
+		if isOnSpot {
+			// Weszliśmy do obory! Z
+			u.State = stateMilking
+			u.setAnimationType()
+			u.clearPath()
+			u.performMilkingAction(pathfindingBudget, bState)
+		} else if isAtApproach {
+			// No to się doczekaliśmy
+			u.State = stateWaitingForMilking
+			u.setAnimationType()
+			u.clearPath()
+			u.Delay = 0
+		} else if !isSpotFree && u.Approach == milkingSpot {
+			// Panie Boczej, wyłaź pan!
+			u.State = stateWaitingForMilking
+			u.setAnimationType()
+			u.clearPath()
+		} else {
+			// Trzeba się ruszyć pod oborę
+			u.milkMove(pathfindingBudget, bState)
+		}
+
+	case stateWaitingForMilking, stateWaiting, stateIdle:
+		// Siedzimy, czekamy, będzie dobrze
+		if isSpotFree {
+			// Zwolniło się!
+			u.Command = cmdBMilking
+			u.Target = targetReference{Kind: targetTile, Position: milkingSpot}
+			u.Approach = milkingSpot
+			u.State = stateMoving
+			u.setAnimationType()
+			u.invalidatePathForRecalculation()
+		} else {
+			// Ile można tam siedzieć!
+			u.facePoint(milkingSpot)
+		}
+
+	default:
+		// Zaczynamy szukać obory
+		approachTile := u.findBestMilkingApproach(bState)
+
+		u.Command = cmdBMilking
+		u.Target = targetReference{Kind: targetTile, Position: approachTile}
+		u.Approach = approachTile
+		u.State = stateMoving
+		u.setAnimationType()
+		u.invalidatePathForRecalculation()
+	}
+}
+
+func (u *unit) findBestMilkingApproach(bState *battleState) point {
+	coords := bState.Board.bldNeighborCoords(u.BelongsTo)
+
+	validCoords := make([]point, 0, len(coords))
+
+	for _, coord := range coords {
+		electedTile := &bState.Board.Tiles[coord.X][coord.Y]
+
+		if electedTile.IsWalkable && electedTile.Unit == nil && !electedTile.IsBurning {
+			validCoords = append(validCoords, coord)
+		}
+	}
+
+	// Jeżeli wszystkie sąsiadujące są zajęte, to losujemy coś
+	if len(validCoords) == 0 {
+		return u.BelongsTo.OccupiedTiles[2]
+
+	}
+
+	best, err := findBestReachableTile(u, validCoords, bState.Board)
+	if err != nil {
+		return u.BelongsTo.OccupiedTiles[2]
+	}
+
+	return best
 }
 
 // Faza 2 i 3: Logika wypasania
@@ -176,102 +281,14 @@ func (u *unit) findNewPasture(pathfindingBudget int, bState *battleState) {
 	}
 }
 
-// Decyzja: idź prosto do wejścia CZY dołącz do kolejki
-func (u *unit) moveToBarnOrQueue(pathfindingBudget int, bState *battleState, barnX, barnY uint8, spotAvailable bool) {
-	if spotAvailable {
-		// Obora wolna -> Idź prosto do środka
-		u.addAndMove(pathfindingBudget, cmdUMove, barnX, barnY, 0, bState, "Idę do obory (wolne).")
-		u.IsInQueue = false
-	} else {
-		// Zajęte -> Dołącz do kolejki
-		u.joinMilkingQueue(pathfindingBudget, bState, barnX, barnY)
-	}
-}
-
-// Logika dołączania do kolejki (Oryginalna funkcjonalność).
-func (u *unit) joinMilkingQueue(pathfindingBudget int, bState *battleState, barnX, barnY uint8) {
-	homeBarn := u.BelongsTo
-
-	if homeBarn == nil {
-		// Jeśli krowa nie ma domu, a chce się doić, idzie pod najbliższą (awaryjnie)
-		// Ale nie może wejść do kolejki "bezdomnej".
-		// w takim wypadku po prostu idzie w pobliże znalezionego barnX/y.
-		u.addAndMove(pathfindingBudget, cmdUMove, barnX, barnY, 0, bState, "Idę pod oborę (bezdomna).")
-
-		return
-	}
-
-	// 1. Dodaj się do listy w budynku (jeśli jeszcze nie ma)
-	isAlreadyInQueue := false
-
-	for _, cowID := range homeBarn.MilkingQueue {
-		if cowID == u.ID {
-			isAlreadyInQueue = true
-
-			break
-		}
-	}
-
-	if !isAlreadyInQueue {
-		homeBarn.MilkingQueue = append(homeBarn.MilkingQueue, u.ID)
-		u.IsInQueue = true
-		log.Printf("unit %d: Dodałem się do kolejki obory %d.", u.ID, homeBarn.ID)
-	}
-
-	u.State = stateWaiting
-
-	// 2. Znajdź miejsce fizyczne w poczekalni (wokół obory)
-	waitingPoint, foundWaitingSpot := findNearestAvailableWaitingSpot(bState, u)
-
-	if !foundWaitingSpot {
-		u.setIdleWithReason("brak miejsca w poczekalni")
-		// Mimo braku miejsca fizycznego, logicznie jest w kolejce
-		u.IsInQueue = true
-
-		return
-	}
-
-	// 3. Sprawdź czy już tam stoi
-	distToWaitingSpot := int(math.Abs(float64(u.X-waitingPoint.X)) + math.Abs(float64(u.Y-waitingPoint.Y)))
-	isAtWaitingSpot := u.X == waitingPoint.X && u.Y == waitingPoint.Y
-
-	if isAtWaitingSpot || (distToWaitingSpot <= 1 && u.Command == cmdUIdle) {
-		// Stoi grzecznie i czeka
-		u.State = stateIdle
-		u.IsInQueue = true
-
-		return
-	}
-
-	// 4. Idź do miejsca w kolejce
-	hasCorrectMoveCommand := u.Command == cmdUMove && u.Target.Position.X == waitingPoint.X && u.Target.Position.Y == waitingPoint.Y
-	if hasCorrectMoveCommand {
-		u.move(pathfindingBudget, bState)
-	} else {
-		u.addAndMove(pathfindingBudget, cmdUMove, waitingPoint.X, waitingPoint.Y, 0, bState, "Idę do poczekalni.")
-	}
-}
-
-// =============================================================================
-// Pomocnicze (Helpers) - Oryginalne i Nowe
-// =============================================================================
-
-// Zwraca punkt centralny, wokół którego krowa ma się kręcić (Pastwisko)
-func (u *unit) getGrazingAnchorPoint() (uint8, uint8, bool) {
-	if u.BelongsTo != nil && u.BelongsTo.Exists {
-		return u.BelongsTo.getCenter()
-	}
-	// Krowa bezdomna trzyma się miejsca, gdzie stoi (lub gdzie ostatnio jadła)
-	return u.X, u.Y, false
-}
+// =====================
+// Pomagierzy
+// =====================
 
 // Awaryjny powrót w pobliże obory, gdy nie ma trawy
 func (u *unit) returnToBarnArea(pathfindingBudget int, bState *battleState) {
 	u.setIdleWithReason("brak trawy w zasięgu")
 	if u.BelongsTo != nil {
-
-		// bx, by, ok := u.BelongsTo.getClosestWalkableTile(bState)
-		// TUTAJ WPROWADZAM ZMIANĘ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓
 		coords := bState.Board.bldNeighborCoords(u.BelongsTo)
 		var bestX, bestY uint8
 		minPathLen := math.MaxInt32
@@ -342,8 +359,6 @@ func (u *unit) performMilking(bState *battleState) uint16 {
 func (u *unit) performMilkingAction(pathfindingBudget int, bState *battleState) {
 	transferredMilk := u.performMilking(bState)
 
-	u.IsInQueue = false
-
 	if transferredMilk > 0 {
 		u.State = stateMilking
 		// Logujemy postęp co jakiś czas lub przy zmianie
@@ -375,57 +390,15 @@ func (u *unit) performMilkingAction(pathfindingBudget int, bState *battleState) 
 	}
 }
 
-// Szuka najbliższej obory i sprawdza czy wejście jest wolne
-func findNearestBarnMilkingSpot(u *unit, bState *battleState) (uint8, uint8, bool) {
-	// 1. Sprawdź przypisaną oborę (Dom)
-	if u.BelongsTo != nil {
-		homeBarn := u.BelongsTo
-		if homeBarn.Exists && homeBarn.Type == buildingBarn {
-			milkingSpot := homeBarn.OccupiedTiles[2]
-
-			// Sprawdzamy zajętość w Tiles
-			currentTile := &bState.Board.Tiles[milkingSpot.X][milkingSpot.Y]
-			occupant := currentTile.Unit
-			// Wolne jeśli nikogo nie ma LUB stoi tam ta sama krowa
-			isFree := occupant == nil || occupant.ID == u.ID
-			return milkingSpot.X, milkingSpot.Y, isFree
-		}
-	}
-	// 2. Jeśli nie ma domu (lub zniszczony), szukaj globalnie
-	return findClosestBarnGlobally(u, bState)
-}
-
-// Szuka dowolnej obory gracza
-func findClosestBarnGlobally(u *unit, bState *battleState) (uint8, uint8, bool) {
-	// @todo: współrzędne powinny być uint, jeżeli nie ma miejsca, to powinienem jakoś inaczej to ogarnąć
-	closestX, closestY := uint8(0), uint8(0)
-	isSpotFree := false
-	minDist := math.MaxInt32
-
+// electNewBarn przypisuje krowę do innej obory danego gracza o ile takowa istnieje
+func (u *unit) electNewBarn(bState *battleState) {
 	for _, bld := range bState.Buildings {
 		if bld == nil || !bld.Exists || bld.Type != buildingBarn || bld.Owner != u.Owner || bld.IsUnderConstruction {
 			continue
 		}
-		milkingSpot := bld.OccupiedTiles[2]
-		dist := int(math.Abs(float64(u.X-milkingSpot.X)) + math.Abs(float64(u.Y-milkingSpot.Y)))
 
-		if dist < minDist {
-			minDist = dist
-			closestX, closestY = milkingSpot.X, milkingSpot.Y
-
-			currentTile := &bState.Board.Tiles[milkingSpot.X][milkingSpot.Y]
-			occupant := currentTile.Unit
-			isSpotFree = occupant == nil || occupant.ID == u.ID
-		}
+		u.BelongsTo = bld
 	}
-	return closestX, closestY, isSpotFree
-}
-
-// @reminder: powinno być od 3 do 5 krów na jedną oborę, sąsiadujących pól 16.
-// @reminder: nie wiem jak zachowa się przy niepowodzeniu. Jeszcze nie usuwam otuliny pomimo tego, że raczej zbędna.
-// 17.11.2026
-func findNearestAvailableWaitingSpot(bState *battleState, u *unit) (point, bool) {
-	return bState.Board.electSpawnTile(u.BelongsTo)
 }
 
 const maxGrassSearchSteps int8 = 3
@@ -567,6 +540,7 @@ func (bState *battleState) handleCowFlee(u *unit) {
 	if !found {
 		u.fleeBurningTile(bState)
 		u.Command = cmdUFlee
+
 		return
 	}
 
