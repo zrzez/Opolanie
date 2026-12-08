@@ -352,7 +352,6 @@ func TestUnit_setIdle(t *testing.T) {
 	u.Path = []point{{X: 1, Y: 1}}
 	u.RetryAttempts = 3
 	u.AllowFriendlyFire = true
-	u.IsInQueue = true
 
 	u.setIdle()
 
@@ -362,7 +361,7 @@ func TestUnit_setIdle(t *testing.T) {
 		t.Errorf("AnimationType = %d, want idle", u.AnimationType)
 	}
 
-	if len(u.Path) != 0 || u.RetryAttempts != 0 || u.AllowFriendlyFire || u.IsInQueue {
+	if len(u.Path) != 0 || u.RetryAttempts != 0 || u.AllowFriendlyFire {
 		t.Errorf("setIdle did not reset auxiliary fields: %+v", u)
 	}
 }

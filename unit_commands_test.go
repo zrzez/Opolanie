@@ -17,7 +17,6 @@ func TestUnit_setIdleWithReason(t *testing.T) {
 	u.Approach = point{X: 8, Y: 8}
 	u.Path = []point{{X: 6, Y: 6}}
 	u.AllowFriendlyFire = true
-	u.IsInQueue = true
 
 	u.setIdleWithReason("test")
 
@@ -27,7 +26,7 @@ func TestUnit_setIdleWithReason(t *testing.T) {
 		t.Errorf("target/approach not cleared: %+v / %+v", u.Target, u.Approach)
 	}
 
-	if len(u.Path) != 0 || u.AllowFriendlyFire || u.IsInQueue {
+	if len(u.Path) != 0 || u.AllowFriendlyFire {
 		t.Errorf("auxiliary fields not reset: %+v", u)
 	}
 }

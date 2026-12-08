@@ -65,10 +65,6 @@ func (u *unit) setIdleWithReason(reason string) {
 	// bez tego jednostka jednocześnie jest bezczynna, jak i ma cel do ataku!
 	u.Target = targetReference{}
 	u.Approach = point{}
-
-	if u.State != stateWaiting {
-		u.IsInQueue = false
-	}
 }
 
 // @reminder: @todo: ustawianie rodzaju uruchomienia w tym miejscu nie jest

@@ -215,10 +215,6 @@ func (u *unit) setIdle() {
 	u.clearPath()
 	u.RetryAttempts = 0
 	u.AllowFriendlyFire = false
-
-	if u.State != stateWaiting {
-		u.IsInQueue = false
-	}
 }
 
 func (u *unit) updateMovementAnimation(prevX, prevY uint8) {
