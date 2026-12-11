@@ -335,6 +335,7 @@ func (u *unit) performMilking(bState *battleState) uint16 {
 	}
 
 	ownerState := bState.HumanPlayerState
+
 	if u.Owner == bState.AIPlayerID {
 		ownerState = bState.AIEnemyState
 	}
@@ -355,38 +356,42 @@ func (u *unit) performMilking(bState *battleState) uint16 {
 	return amountToTransfer
 }
 
-// Wykonuje czynność oddania mleka (gdy stoi w punkcie dojenia).
+// Wykonuje czynność oddania mleka, gdy stoi w punkcie dojenia.
 func (u *unit) performMilkingAction(pathfindingBudget int, bState *battleState) {
+	// Jedynie do logowania, może zostać usunięte później.
+	milkBefore := bState.HumanPlayerState.Milk
+
 	transferredMilk := u.performMilking(bState)
 
 	if transferredMilk > 0 {
 		u.State = stateMilking
-		// Logujemy postęp co jakiś czas lub przy zmianie
-		log.Printf("Przed dojeniem MILK %d, MAX_MILK %d", bState.HumanPlayerState.Milk, bState.HumanPlayerState.MaxMilk)
-		log.Printf("Krowa %d: oddaje mleko... (%d/%d)", u.ID, u.Udder, fullUdderAmount)
-		log.Printf("Po dojeniu MILK %d, MAX_MILK %d", bState.HumanPlayerState.Milk, bState.HumanPlayerState.MaxMilk)
+	}
 
-		if u.Udder <= 0 {
-			// Pusta → Koniec dojenia → Idź na pastwisko
-			// To nadpisze CMD_FLEE na CMD_GRAZE/CMD_MOVE
-			log.Printf("Krowa %d nie ma już mleka %d. Idzie się paść.", u.ID, u.Udder)
-			u.grazeCowPhase(pathfindingBudget, bState)
-		} else {
-			// Nadal ma mleko → MUSI ZOSTAĆ w OBORZE
-			// Ustawiamy CMD_FLEE, aby handleCowBehavior w następnej klatce
-			// skierowało nas ponownie do milkCowPhase zamiast na pastwisko.
-			log.Printf("Krowa %d wciąż ma mleko %d. Zostaje na dalsze dojenie.", u.ID, u.Udder)
-			u.Command = cmdBMilking
-		}
-	} else {
-		if u.Udder > 0 {
-			// Ma mleko, ale nie może oddać → Czekaj w trybie "Obora"
-			u.Command = cmdBMilking
-			log.Printf("Krowa %d ma jeszcze mleko %d, ale nie ma miejsca na mleko %d", u.ID, u.Udder, bState.HumanPlayerState.Milk)
-		} else {
-			// Pusta → Pastwisko
-			u.grazeCowPhase(pathfindingBudget, bState)
-		}
+	u.logMilkingResult(transferredMilk, milkBefore, bState)
+
+	if u.Udder <= 0 {
+		u.grazeCowPhase(pathfindingBudget, bState)
+
+		return
+	}
+
+	u.Command = cmdBMilking
+}
+
+// Służy jedynie do logowania, może zostać później usunięte.
+func (u *unit) logMilkingResult(transferred, milkBefore uint16, bState *battleState) {
+	playerState := bState.HumanPlayerState
+
+	switch {
+	case transferred > 0 && u.Udder <= 0:
+		log.Printf("Krowa %d: wydojona (%d/%d), idzie się paść. Mleko: %d → %d/%d",
+			u.ID, u.Udder, fullUdderAmount, milkBefore, playerState.Milk, playerState.MaxMilk)
+	case transferred > 0:
+		log.Printf("Krowa %d: oddaje mleko (%d/%d), pozostaje w oborze. Mleko: %d → %d/%d",
+			u.ID, u.Udder, fullUdderAmount, milkBefore, playerState.Milk, playerState.MaxMilk)
+	case u.Udder > 0:
+		log.Printf("Krowa %d: ma mleko (%d), ale brak miejsca (%d/%d). Stoi beczynnie.",
+			u.ID, u.Udder, playerState.Milk, playerState.MaxMilk)
 	}
 }
 
