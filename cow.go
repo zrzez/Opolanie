@@ -274,7 +274,7 @@ func (u *unit) findNewPasture(pathfindingBudget int, bState *battleState) {
 	fmt.Printf("Znalazłem trawę %d,%d", grassTile.X, grassTile.Y)
 
 	if found {
-		u.addAndMove(pathfindingBudget, cmdUGraze, grassTile.X, grassTile.Y, 0, bState, "Znalazłam trawę.")
+		u.addAndMove(pathfindingBudget, cmdUGraze, grassTile.X, grassTile.Y, bState, "Znalazłam trawę.")
 	} else {
 		// Nie ma trawy -> Wróć pod oborę i czekaj
 		u.returnToBarnArea(pathfindingBudget, bState)
@@ -306,13 +306,13 @@ func (u *unit) returnToBarnArea(pathfindingBudget int, bState *battleState) {
 			}
 		}
 		if found {
-			u.addAndMove(pathfindingBudget, cmdUMove, bestX, bestY, 0, bState, "Wracam pod oborę (brak paszy).")
+			u.addAndMove(pathfindingBudget, cmdUMove, bestX, bestY, bState, "Wracam pod oborę (brak paszy).")
 		}
 	}
 }
 
 // Pomocnik do wykonania ruchu
-func (u *unit) addAndMove(pathfindingBudget int, cmdType commandType, x, y uint8, id objectID, bState *battleState, logMsg string) {
+func (u *unit) addAndMove(pathfindingBudget int, cmdType commandType, x, y uint8, bState *battleState, logMsg string) {
 	if u.Command != cmdType || u.Target.Position.X != x || u.Target.Position.Y != y {
 		if logMsg != "" {
 			log.Printf("unit %d (COW): %s", u.ID, logMsg)
@@ -329,15 +329,9 @@ func (u *unit) addAndMove(pathfindingBudget int, cmdType commandType, x, y uint8
 }
 
 // Przekazuje mleko do gracza.
-func (u *unit) performMilking(bState *battleState) uint16 {
+func (u *unit) performMilking(ownerState *playerState) uint16 {
 	if u.Udder == 0 {
 		return 0
-	}
-
-	ownerState := bState.HumanPlayerState
-
-	if u.Owner == bState.AIPlayerID {
-		ownerState = bState.AIEnemyState
 	}
 
 	// 1. Ustal porcję przekazu
@@ -358,15 +352,18 @@ func (u *unit) performMilking(bState *battleState) uint16 {
 
 // Wykonuje czynność oddania mleka, gdy stoi w punkcie dojenia.
 func (u *unit) performMilkingAction(pathfindingBudget int, bState *battleState) {
-	// Jedynie do logowania, może zostać usunięte później.
+	// @reminder: Jedynie do logowania, może zostać usunięte później.
 	milkBefore := bState.HumanPlayerState.Milk
 
-	transferredMilk := u.performMilking(bState)
+	ownerState := bState.getPlayerState(u.Owner)
+
+	transferredMilk := u.performMilking(ownerState)
 
 	if transferredMilk > 0 {
 		u.State = stateMilking
 	}
 
+	// @reminder: Później można wywalić wraz z var milkBefore.
 	u.logMilkingResult(transferredMilk, milkBefore, bState)
 
 	if u.Udder <= 0 {
