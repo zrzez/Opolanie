@@ -181,15 +181,6 @@ func makeStandingTree(t *tile, dry bool) {
 	}
 }
 
-// chebyshev oblicza odległość Czebyszewa (odległość w siatce z ruchem po skosie: max(|dx|, |dy|))
-// pomiędzy dwoma punktami na planszy.
-func chebyshev(a, b point) uint8 {
-	dx := max(int(a.X), int(b.X)) - min(int(a.X), int(b.X))
-	dy := max(int(a.Y), int(b.Y)) - min(int(a.Y), int(b.Y))
-
-	return uint8(max(dx, dy))
-}
-
 // assertState weryfikuje, czy jednostka znajduje się w oczekiwanym stanie (unitState)
 // oraz posiada oczekiwany rozkaz (commandType). W razie niezgodności raportuje błąd w teście.
 func assertState(tb testing.TB, u *unit, wantState unitState, wantCommand commandType) {

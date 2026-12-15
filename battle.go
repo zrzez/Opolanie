@@ -559,25 +559,33 @@ func (bState *battleState) updateBuildings() {
 // ================
 
 func (bState *battleState) updateUnit(u *unit) {
-	// @reminder: nad tym pracuję 01.11.2026
+	// 0. Ucieczka, pomija wszystko
 	bState.handleCowFlee(u)
 
 	pathfindingBudget := bState.PathfindingBudget
 
 	u.handleAttackCooldown(bState.GlobalFrameCounter)
 
+	// 1. Opóźnienie dla wszystkich rodzajów jednostek. Przy > 0 jednostka czeka
 	if u.handleDelay(bState.GlobalFrameCounter) {
 		return
 	}
 
-	u.handleWaitingToActiveTransition()
-	u.handleMovementTargetReached(bState)
-
-	// @reminder: sprawdzam, czy to ruszy krowy
-	if u.Type == unitCow && u.Command == cmdUGraze {
-		u.grazeCowPhase(pathfindingBudget, bState)
+	// 2. Tymczasowo wyłączam krowy z tego, bo mają
+	// własną maszynę stanów skończonych
+	if u.Type != unitCow {
+		u.handleWaitingToActiveTransition()
+		u.handleMovementTargetReached(bState)
 	}
 
+	// @reminder: pracuję nad tym 13.12.2026
+	// Jeżeli wszystko dobrze zrobię, to będzie można usunąć ten blok
+	// // @reminder: sprawdzam, czy to ruszy krowy
+	// if u.Type == unitCow && u.Command == cmdUGraze {
+	// 	u.grazeCowPhase(pathfindingBudget, bState)
+	// }
+
+	// 3. Wykon rozkazów
 	u.executeCommandAction(pathfindingBudget, bState)
 	u.ensureDelayIsSet()
 }

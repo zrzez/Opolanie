@@ -205,13 +205,13 @@ func (u *unit) canMoveTo(x, y uint8, board *boardData) bool {
 
 	currentTile := &board.Tiles[x][y]
 
-	// Kolizja z jednostkami (standardowo)
+	// Zderzenia z jednostkami
 	if currentTile.Unit != nil && currentTile.Unit.ID != u.ID {
 		return false
 	}
 
-	// Kolizja z terenem/budynkami (używamy nowej funkcji z pathfinding.go)
-	// Przekazujemy 'u', aby obsłużyć wyjątek krowy wchodzącej do obory
+	// Kolizja z terenem/budynkami.
+	// Przekazujemy u, aby obsłużyć wyjątek krowy wchodzącej do obory.
 	return isWalkableUnit(board, x, y, u)
 }
 

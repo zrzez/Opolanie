@@ -18,13 +18,6 @@ const (
 // @todo: @reminder: zwinę to później w MSS dla wszystkich jednostek, bo tutaj nie bardzo
 //   jest sens trzymać osobno. O ile dobrze rozumiem - 29.10.2026
 func (u *unit) handleCowBehavior(pathfindingBudget int, bState *battleState) {
-	// 0. Obsługa techniczna, opóźnienia i blokady
-	if u.Delay > 0 {
-		u.Delay--
-
-		return
-	}
-
 	// 1. Ucieczka
 	if u.Command == cmdUFlee {
 		if u.isAtTarget() {
@@ -32,199 +25,356 @@ func (u *unit) handleCowBehavior(pathfindingBudget int, bState *battleState) {
 		} else {
 			u.move(pathfindingBudget, bState)
 		}
-
 		return
 	}
 
-	// 2. Tryb: "Stać bezmyślnie", rozkaz od gracza
+	// 2. Tryb: „Stać bezmyślnie”, rozkaz od gracza
 	// @todo: muszę to wypróbować i zobaczyć, jak to wyłączyć, krowa nie może w nieskończoność stać bezczynnie
+	// @reminder: w tej chwili cmdUStop powoduje przejście w bezczynność, jest to inne zachowanie niż w
+	// pierwowzorze ponieważ tam naciśnięcie tarczy oznaczało „utrzymanie pozycji”.
 	if u.Command == cmdUStop {
 		// @reminder: jedyne użycie idleCow. Pewnie do zastąpienia zwykłym idle
-		u.idleCow()
+		u.idleCow() //- @reminder: krowy z cmdUStop w tej postaci przechodzą płynnie do wypasu.
+		// nie jest to pożądane zachowanie. Później do tego wrócę - 13.12.2026
 
 		return
 	}
 
-	// 3. Faza: Obora, pełne wymiona lub ucieczka
-	if u.Udder >= fullUdderAmount || u.Command == cmdBMilking {
-		u.milkCowPhase(pathfindingBudget, bState)
+	switch u.State {
+	case stateMoving:
+		u.handleCowMoving(pathfindingBudget, bState)
 
-		return
+	case stateGrazing:
+		// Skończyło się czekanie. Próbujemy coś zjeść
+		if u.tryEatGrass(bState) {
+			u.Delay = eatingDelay
+
+			return
+		}
+		// Nie ma co jeść, czas pomyśleć
+		u.evaluateCowDecision(bState)
+
+	case stateWaitingForMilking, stateWaiting:
+		u.handleCowWaiting(bState)
+
+	case stateMilking:
+		u.handleCowMilking(bState)
+
+	case stateIdle:
+		if u.Command == cmdUIdle {
+			return
+		}
+
+		// ↓↓↓↓ Świeżo stworzona krowa nie ma nic do roboty.
+		u.evaluateCowDecision(bState)
+
+	default:
+		// Coś poszło źle. Próbujemy się ogarnąć.
+		fmt.Printf("KROWA %d: nieoczekiwany stan %d, próba podjęcia decyzji\n", u.ID, u.State)
+
+		u.evaluateCowDecision(bState)
 	}
-
-	// 4. Faza: Wypasanie
-	// Obejmuje też tryb CMD_GRAZE i CMD_IDLE (szukanie jedzenia) to może być problematyczne dla 1.
-	u.grazeCowPhase(pathfindingBudget, bState)
 }
 
-// Fazy zachowania
+func (u *unit) handleCowMoving(pathfindingBudget int, bState *battleState) {
+	// 1. Sprawdzamy, czy krowa jest na miejscu
+	if u.isAtTarget() {
+		currentTile := &bState.Board.Tiles[u.X][u.Y]
 
-// Tryb 0: Krowa stoi i nic nie robi.
+		// A: Dotarliśmy na miejsce wypasania
+		if u.Command == cmdUGraze && isGrass(currentTile.TextureID) {
+			u.State = stateGrazing
+			u.setAnimationType()
+
+			// Żreć, żreć
+			if u.tryEatGrass(bState) {
+				u.Delay = eatingDelay
+			} else {
+				u.evaluateCowDecision(bState)
+			}
+
+			return
+		}
+
+		// B: Jesteśmy w oborze
+		if u.Command == cmdBMilking && u.BelongsTo != nil {
+			milkingSpot := u.BelongsTo.OccupiedTiles[2]
+			if u.X == milkingSpot.X && u.Y == milkingSpot.Y {
+				// Udało się wejść, w mordę jeża
+				u.State = stateMilking
+				u.setAnimationType()
+				u.clearPath()
+				u.Delay = u.MaxDelay
+
+				return
+			}
+			// Dotarła, ale obora jest zajęta
+			u.State = stateWaitingForMilking
+			u.setAnimationType()
+			u.clearPath()
+			u.Delay = 0
+
+			return
+		}
+
+		// C: Idziemy sobie gdzieś indziej
+		u.clearPath()
+		u.evaluateCowDecision(bState)
+
+		return
+	}
+
+	// 2. Nie dotarliśmy jeszcze do celu
+	u.move(pathfindingBudget, bState)
+}
+
+// Obsługuje czekanie na wolenienie się miejsca dojenia oraz czekanie na odblokowanie drogi.
+func (u *unit) handleCowWaiting(bState *battleState) {
+	// Czekamy na zwolnienie się miejsca w publiczno-prywatnej oborze
+	if u.State == stateWaitingForMilking && u.BelongsTo != nil {
+		milkingSpot := u.BelongsTo.OccupiedTiles[2]
+		spotTile := &bState.Board.Tiles[milkingSpot.X][milkingSpot.Y]
+		isSpotFree := spotTile.Unit == nil || spotTile.Unit.ID == u.ID
+
+		if isSpotFree {
+			// Zwolniło się! Idziem!
+			// Boczkowi się zawsze chce w tym samym czasie
+			u.State = stateMoving
+			u.setAnimationType()
+
+			u.Approach = milkingSpot
+			u.Target = targetReference{Kind: targetTile, Position: milkingSpot}
+
+			u.invalidatePathForRecalculation()
+
+			return
+		}
+		// Miejsce zajęte. Czekamy i grzecznie patrzymy na oborę
+		u.facePoint(milkingSpot)
+
+		return
+	}
+
+	u.State = stateMoving
+	u.setAnimationType()
+}
+
+func (u *unit) handleCowMilking(bState *battleState) {
+	u.Command = cmdBMilking
+
+	// Przelej mleko
+	u.performMilkingAction(bState)
+
+	// Jeśli wymiona puste → wybierz co dalej
+	if u.Udder == 0 {
+		u.evaluateCowDecision(bState)
+
+		return
+	}
+
+	// Wymiona wciąż pełne
+	u.Delay = u.MaxDelay
+}
+
+// Decyduje co robić
+func (u *unit) evaluateCowDecision(bState *battleState) {
+	// 1. Upewniamy się, że krowa ma oborę
+	if u.BelongsTo == nil || !u.BelongsTo.Exists {
+		u.electNewBarn(bState)
+
+		// @reminder: co jeżeli krowa jednak nie ma obory?
+		// Teraz wchodzimy w drugiego ifa i dajemy setIdleWithReason.
+		// Może trzeba jednak inaczej to rozegrać?
+	}
+
+	// 2. Pełne wymiona - idziemy do obory
+	if u.Udder >= fullUdderAmount {
+		if u.BelongsTo != nil {
+			approachTile := u.findBestMilkingApproach(bState)
+
+			u.Command = cmdBMilking
+			u.Target = targetReference{Kind: targetTile, Position: approachTile}
+			u.Approach = approachTile
+			u.State = stateMoving
+
+			u.setAnimationType()
+			u.invalidatePathForRecalculation()
+
+			return
+		}
+
+		// Brak obory, a pełne wymiona
+		// „osoba krowia w kryzysie bezoborowości”.
+		u.setIdleWithReason("brak obory dla pełnych wymion")
+
+		return
+	}
+
+	// 3. Szukamy trawy
+	grassTile, found := findReachableGrass(u, bState)
+	if found {
+		log.Printf("unit %d (KROWA): Znalazłam trawę.", u.ID)
+
+		u.Command = cmdUGraze
+		u.Target = targetReference{Kind: targetTile, Position: grassTile}
+		u.Approach = grassTile
+		u.State = stateMoving
+
+		u.setAnimationType()
+		u.invalidatePathForRecalculation()
+
+		return
+	}
+
+	// 4. Brak trawy - wracamy pod oborę, bo Boczek wszystko zeżarł.
+	// @reminder: to chyba się kłóci z z szukaniem trawy przez błądzenie.
+	if u.BelongsTo != nil {
+		u.returnToBarnArea(bState)
+	} else {
+		u.setIdleWithReason("brak trawy i brak obory")
+	}
+}
+
+// Awaryjny powrót w pobliże obory, gdy nie ma trawy
+func (u *unit) returnToBarnArea(bState *battleState) {
+	coords := bState.Board.bldNeighborCoords(u.BelongsTo)
+
+	var bestX, bestY uint8
+
+	minPathLen := math.MaxInt32
+	found := false
+
+	for _, coord := range coords {
+		if bState.Board.Tiles[coord.X][coord.Y].IsWalkable && bState.Board.Tiles[coord.X][coord.Y].Unit == nil {
+			tempPath := findPath(bState.Board, u, u.X, u.Y, coord.X, coord.Y, u.Path)
+			if tempPath != nil && len(tempPath) < minPathLen {
+				minPathLen = len(tempPath)
+				bestX, bestY = coord.X, coord.Y
+				found = true
+			}
+		}
+	}
+
+	if found {
+		log.Printf("unit %d (COW): Wracam pod oborę (brak paszy).", u.ID)
+
+		u.Command = cmdUMove
+		u.Target = targetReference{Kind: targetTile, Position: point{X: bestX, Y: bestY}}
+		u.Approach = point{X: bestX, Y: bestY}
+		u.State = stateMoving
+
+		u.setAnimationType()
+		u.invalidatePathForRecalculation()
+	} else {
+		u.setIdleWithReason("brak trawy i brak miejsca przy oborze")
+	}
+}
+
+// Krowa stoi i nic nie robi.
 func (u *unit) idleCow() {
 	if u.State != stateIdle {
 		u.setIdle()
 	}
 }
 
-func (u *unit) milkMove(pathfindingBudget int, bState *battleState) {
-	if u.X == u.Approach.X && u.Y == u.Approach.Y {
-		return
-	}
-
-	if len(u.Path) == 0 || u.PathIndex >= len(u.Path) {
-		if pathfindingBudget >= maxPathfindingBudget {
-			return
-		}
-		path := findPath(bState.Board, u, u.X, u.Y, u.Approach.X, u.Approach.Y, u.Path)
-		if path == nil {
-			return
-		}
-		u.Path = path
-		u.PathIndex = 1
-	}
-
-	if u.PathIndex >= len(u.Path) {
-		return
-	}
-
-	next := u.Path[u.PathIndex]
-	if u.canMoveTo(next.X, next.Y, bState.Board) {
-		u.executeMove(next.X, next.Y, bState.Board)
-		u.Delay = u.MaxDelay
-		u.NoMoveTicks = 0
-	}
-	// zablokowane? nic nie robimy
-}
-
-// Faza 1: Logika związana z oborą.
-func (u *unit) milkCowPhase(pathfindingBudget int, bState *battleState) {
-	// 0. Sprawdzamy, czy jest obora
-	if u.BelongsTo == nil || !u.BelongsTo.Exists {
-		u.electNewBarn(bState)
-
-		if u.BelongsTo == nil {
-			u.setIdleWithReason("brak swojskiej obory")
-
-			return
-		}
-	}
-
-	milkingSpot := u.BelongsTo.OccupiedTiles[2]
-	spotTile := &bState.Board.Tiles[milkingSpot.X][milkingSpot.Y]
-
-	isSpotFree := spotTile.Unit == nil || spotTile.Unit.ID == u.ID
-	isOnSpot := u.X == spotTile.X && u.Y == spotTile.Y
-	isAtApproach := u.X == u.Approach.X && u.Y == u.Approach.Y
-
-	switch u.State {
-	case stateMilking:
-		// Jesteśmy w oborze i jest wszystko dobrze
-		u.performMilkingAction(pathfindingBudget, bState)
-	case stateMoving:
-		if isOnSpot {
-			// Weszliśmy do obory! Z
-			u.State = stateMilking
-			u.setAnimationType()
-			u.clearPath()
-			u.performMilkingAction(pathfindingBudget, bState)
-		} else if isAtApproach {
-			// No to się doczekaliśmy
-			u.State = stateWaitingForMilking
-			u.setAnimationType()
-			u.clearPath()
-			u.Delay = 0
-		} else if !isSpotFree && u.Approach == milkingSpot {
-			// Panie Boczej, wyłaź pan!
-			u.State = stateWaitingForMilking
-			u.setAnimationType()
-			u.clearPath()
-		} else {
-			// Trzeba się ruszyć pod oborę
-			u.milkMove(pathfindingBudget, bState)
-		}
-
-	case stateWaitingForMilking, stateWaiting, stateIdle:
-		// Siedzimy, czekamy, będzie dobrze
-		if isSpotFree {
-			// Zwolniło się!
-			u.Command = cmdBMilking
-			u.Target = targetReference{Kind: targetTile, Position: milkingSpot}
-			u.Approach = milkingSpot
-			u.State = stateMoving
-			u.setAnimationType()
-			u.invalidatePathForRecalculation()
-		} else {
-			// Ile można tam siedzieć!
-			u.facePoint(milkingSpot)
-		}
-
-	default:
-		// Zaczynamy szukać obory
-		approachTile := u.findBestMilkingApproach(bState)
-
-		u.Command = cmdBMilking
-		u.Target = targetReference{Kind: targetTile, Position: approachTile}
-		u.Approach = approachTile
-		u.State = stateMoving
-		u.setAnimationType()
-		u.invalidatePathForRecalculation()
-	}
-}
+var barnNeighboorBuffer [48]point
 
 func (u *unit) findBestMilkingApproach(bState *battleState) point {
-	coords := bState.Board.bldNeighborCoords(u.BelongsTo)
+	milkingSpot := &bState.Board.Tiles[u.BelongsTo.OccupiedTiles[2].X][u.BelongsTo.OccupiedTiles[2].Y]
 
-	validCoords := make([]point, 0, len(coords))
+	// W najsampierw sprawdzamy, czy da się pójść bezpośrednio w miejsce dojenia
+	if isWalkableUnit(bState.Board, milkingSpot.X, milkingSpot.Y, u) && milkingSpot.Unit == nil && !milkingSpot.IsBurning {
+		return point{X: milkingSpot.X, Y: milkingSpot.Y}
+	}
 
-	for _, coord := range coords {
-		electedTile := &bState.Board.Tiles[coord.X][coord.Y]
+	// Jeżeli tutaj dotarliśmy to miejsce dojenia jest zajęte więc musimy przeszukać potencjane kafelki
+	offsets := [48][2]int{
+		{-3, -3}, {-2, -3}, {-1, -3}, {0, -3}, {1, -3}, {2, -3},
+		{3, -3}, {-3, -2}, {-2, -2}, {-1, -2}, {0, -2}, {1, -2},
+		{2, -2}, {3, -2}, {-3, -1}, {-2, -1}, {-1, -1}, {0, -1},
+		{1, -1}, {2, -1}, {3, -1}, {-3, 0}, {-2, 0}, {-1, 0},
+		{1, 0}, {2, 0}, {3, 0}, {-3, 1}, {-2, 1}, {-1, 1},
+		{0, 1}, {1, 1}, {2, 1}, {3, 1}, {-3, 2}, {-2, 2},
+		{-1, 2}, {0, 2}, {1, 2}, {2, 2}, {3, 2}, {-3, 3},
+		{-2, 3}, {-1, 3}, {0, 3}, {1, 3}, {2, 3}, {3, 3},
+	}
 
-		if electedTile.IsWalkable && electedTile.Unit == nil && !electedTile.IsBurning {
+	// 3. Tworzymy listę współrzędnych mieszczących się
+	//    w planszy
+	var coordsIndex uint8
+	// 4. Sprawdzamy, czy potencjalne wspołrzędne w rzeczywistości
+	//    mieszczą się w planszy
+	for _, offset := range offsets {
+		// Tworzymy potencjalne współrzędne sąsiada
+		electedTileX := int(milkingSpot.X) + offset[0]
+		electedTileY := int(milkingSpot.Y) + offset[1]
+
+		// czy mamy poprawny X
+		if electedTileX >= 0 && electedTileX < int(boardMaxX) &&
+			// oraz Y
+			electedTileY >= 0 && electedTileY < int(boardMaxY) {
+			// Obie współrzędne są poprawnymi współrzędnymi kafelków więc
+			// dodajemy do listy prawidłowych współrzędnych
+			barnNeighboorBuffer[coordsIndex] = point{
+				X: uint8(electedTileX),
+				Y: uint8(electedTileY),
+			}
+
+			coordsIndex++
+		}
+	}
+
+	// Odsiewamy kafelki, które są wolne i przechodne.
+	var validCoords []point
+
+	for index := range coordsIndex {
+		coord := barnNeighboorBuffer[index]
+		coordTile := &bState.Board.Tiles[coord.X][coord.Y]
+
+		if coordTile.IsWalkable && coordTile.Unit == nil && !coordTile.IsBurning {
 			validCoords = append(validCoords, coord)
 		}
 	}
 
-	// Jeżeli wszystkie sąsiadujące są zajęte, to losujemy coś
+	// Jeśli nic nie znaleźliśmy to idziemy w ciemno do dojarni.
+	// Może po drodze się zwolni
 	if len(validCoords) == 0 {
-		return u.BelongsTo.OccupiedTiles[2]
-
+		return point{X: milkingSpot.X, Y: milkingSpot.Y}
 	}
 
-	best, err := findBestReachableTile(u, validCoords, bState.Board)
-	if err != nil {
-		return u.BelongsTo.OccupiedTiles[2]
+	// Szukamy kafelka dającego najmniejszą odelgłość
+	best := validCoords[0]
+	bestDistance := chebyshev(point{X: milkingSpot.X, Y: milkingSpot.Y}, best)
+	ties := 1
+
+	for _, coord := range validCoords[1:] {
+		d := chebyshev(point{X: milkingSpot.X, Y: milkingSpot.Y}, coord)
+
+		if d < bestDistance {
+			best = coord
+			bestDistance = d
+			ties = 1
+		} else if d == bestDistance {
+			ties++
+
+			if rng.Intn(ties) == 0 {
+				best = coord
+			}
+		}
 	}
 
 	return best
 }
 
-// Faza 2 i 3: Logika wypasania
-func (u *unit) grazeCowPhase(pathfindingBudget int, bState *battleState) {
-	// Krok A: Jeśli stoimy na trawie → jedz - 12.09.2026 sprawdzone i posprzątane
-	if u.tryEatGrass(bState) {
-		return
-	}
+// oblicza odległość Czebyszewa pomiędzy dwoma punktami na planszy.
+func chebyshev(a, b point) uint8 {
+	dx := max(int(a.X), int(b.X)) - min(int(a.X), int(b.X))
+	dy := max(int(a.Y), int(b.Y)) - min(int(a.Y), int(b.Y))
 
-	// @reminder: wygląda jak coś co powinno być ogarnięte w MSS jak u innych jednostek
-	// Jeśli mamy rozkaz ruchu (np. gracz kliknął), a nie doszliśmy → idź
-	if u.Command == cmdUMove && !u.isAtTarget() {
-		u.move(pathfindingBudget, bState)
-
-		return
-	}
-
-	// @reminder: wygląda jak coś co powinno być ogarnięte w MSS jak u innych jednostek
-	// Krok B: Jeśli nie jemy, a jesteśmy w ruchu → idź dalej
-	if u.State == stateMoving && !u.isAtTarget() {
-		u.move(pathfindingBudget, bState)
-
-		return
-	}
-
-	// Krok C: Znajdź nowy kawałek trawy - @todo: ogarnij
-	u.findNewPasture(pathfindingBudget, bState)
+	return uint8(max(dx, dy))
 }
 
+// @todo: @reminder: wydaje mi się, że krowy zbyt szybko wytwarzają mleko - 13.12.2026
 const (
 	milkGainHealthyGrass = 25
 	milkGainGrazedGrass  = 13
@@ -258,75 +408,14 @@ func (u *unit) tryEatGrass(bState *battleState) bool {
 		return false
 	}
 
-	u.State = stateGrazing
-	u.setAnimationType()
 	u.Udder = min(u.Udder+milkGain, fullUdderAmount)
-	u.Delay = eatingDelay
 
 	return true
-}
-
-// Szuka nowej trawy i wydaje rozkaz ruchu.
-func (u *unit) findNewPasture(pathfindingBudget int, bState *battleState) {
-	//   ↓↓ zwraca true dla „fallback” czyli braku trawy do wypasania krowy!
-	//   ↓↓ czyli jest niekonsekwencja z dalszą częścią kodu.
-	grassTile, found := findReachableGrass(u, bState)
-	fmt.Printf("Znalazłem trawę %d,%d", grassTile.X, grassTile.Y)
-
-	if found {
-		u.addAndMove(pathfindingBudget, cmdUGraze, grassTile.X, grassTile.Y, bState, "Znalazłam trawę.")
-	} else {
-		// Nie ma trawy -> Wróć pod oborę i czekaj
-		u.returnToBarnArea(pathfindingBudget, bState)
-	}
 }
 
 // =====================
 // Pomagierzy
 // =====================
-
-// Awaryjny powrót w pobliże obory, gdy nie ma trawy
-func (u *unit) returnToBarnArea(pathfindingBudget int, bState *battleState) {
-	u.setIdleWithReason("brak trawy w zasięgu")
-	if u.BelongsTo != nil {
-		coords := bState.Board.bldNeighborCoords(u.BelongsTo)
-		var bestX, bestY uint8
-		minPathLen := math.MaxInt32
-		var found bool
-
-		for _, coord := range coords {
-			if bState.Board.Tiles[coord.X][coord.Y].IsWalkable && bState.Board.Tiles[coord.X][coord.Y].Unit == nil {
-				tempPath := findPath(bState.Board, u, u.X, u.Y, coord.X, coord.Y, u.Path)
-
-				if tempPath != nil && len(tempPath) < minPathLen {
-					minPathLen = len(tempPath)
-					bestX, bestY = coord.X, coord.Y
-					found = true
-				}
-			}
-		}
-		if found {
-			u.addAndMove(pathfindingBudget, cmdUMove, bestX, bestY, bState, "Wracam pod oborę (brak paszy).")
-		}
-	}
-}
-
-// Pomocnik do wykonania ruchu
-func (u *unit) addAndMove(pathfindingBudget int, cmdType commandType, x, y uint8, bState *battleState, logMsg string) {
-	if u.Command != cmdType || u.Target.Position.X != x || u.Target.Position.Y != y {
-		if logMsg != "" {
-			log.Printf("unit %d (COW): %s", u.ID, logMsg)
-		}
-
-		cmd := &command{
-			ActionType: cmdType,
-			Target:     targetReference{Kind: targetTile, Position: point{X: x, Y: y}},
-		}
-		u.addUnitCommand(cmd, bState)
-	}
-
-	u.move(pathfindingBudget, bState)
-}
 
 // Przekazuje mleko do gracza.
 func (u *unit) performMilking(ownerState *playerState) uint16 {
@@ -351,28 +440,17 @@ func (u *unit) performMilking(ownerState *playerState) uint16 {
 }
 
 // Wykonuje czynność oddania mleka, gdy stoi w punkcie dojenia.
-func (u *unit) performMilkingAction(pathfindingBudget int, bState *battleState) {
+func (u *unit) performMilkingAction(bState *battleState) uint16 {
 	// @reminder: Jedynie do logowania, może zostać usunięte później.
 	milkBefore := bState.HumanPlayerState.Milk
-
 	ownerState := bState.getPlayerState(u.Owner)
 
 	transferredMilk := u.performMilking(ownerState)
 
-	if transferredMilk > 0 {
-		u.State = stateMilking
-	}
-
 	// @reminder: Później można wywalić wraz z var milkBefore.
 	u.logMilkingResult(transferredMilk, milkBefore, bState)
 
-	if u.Udder <= 0 {
-		u.grazeCowPhase(pathfindingBudget, bState)
-
-		return
-	}
-
-	u.Command = cmdBMilking
+	return transferredMilk
 }
 
 // Służy jedynie do logowania, może zostać później usunięte.
@@ -392,7 +470,8 @@ func (u *unit) logMilkingResult(transferred, milkBefore uint16, bState *battleSt
 	}
 }
 
-// electNewBarn przypisuje krowę do innej obory danego gracza o ile takowa istnieje
+// Przypisuje krowę do innej obory danego gracza jeżeli takowa istnieje
+// Ponieważ gracz/komputer może postawić nową, to może za którymś razem się uda.
 func (u *unit) electNewBarn(bState *battleState) {
 	for _, bld := range bState.Buildings {
 		if bld == nil || !bld.Exists || bld.Type != buildingBarn || bld.Owner != u.Owner || bld.IsUnderConstruction {

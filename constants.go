@@ -90,17 +90,18 @@ const (
 		Wnajsampierw cmdU, za nimi musi być cmdDelimiter.
 		Zaburzenie kolejności zniweczy działania metody setCommand
 	*/
-	cmdUIdle      commandType = iota // Bezczynność
-	cmdUMove                         // Ruch
-	cmdUGoto                         // Idź do, teleportacja maga
-	cmdUFlee                         // Ucieczka, krowa
-	cmdUGraze                        // Wypasaj
-	cmdUAttack                       // Napad
-	cmdUStop                         // Zatrzymaj się @todo: potrzeba też „waruj”
-	cmdUCastSpell                    // Rzuć czar
-	cmdUWork                         // Coś związanego z budową, ale UI nie zna szczegółów
-	cmdUBuild                        // Praca jednostki na budowie
-	cmdURepair                       // Praca jednostki przy naprawie budynku
+	cmdUIdle   commandType = iota // Bezczynność
+	cmdUMove                      // Ruch
+	cmdUGoto                      // Idź do, teleportacja maga
+	cmdUFlee                      // Ucieczka, krowa
+	cmdUGraze                     // Wypasaj
+	cmdUAttack                    // Napad
+	cmdUStop                      // Zatrzymaj się @todo: potrzeba też „waruj” — @reminder: w tej chwili cmdUStop powoduje przejście w bezczynność, jest to inne zachowanie niż w
+	// ↑↑↑↑↑                      pierwowzorze ponieważ tam naciśnięcie tarczy oznaczało „utrzymanie pozycji”.
+	cmdUCastSpell // Rzuć czar
+	cmdUWork      // Coś związanego z budową, ale UI nie zna szczegółów
+	cmdUBuild     // Praca jednostki na budowie
+	cmdURepair    // Praca jednostki przy naprawie budynku
 	// ↑↑↑↑ Powyżej tego komentarza tylko rozkazy
 	// ↑↑↑↑ dla jednostek
 	cmdDelimiter

@@ -179,6 +179,7 @@ func isWalkable(board *boardData, x, y uint8) bool {
 
 // isWalkableUnit - Sprawdza czy dana jednostka może wejść na kafelek.
 // Obsługuje wyjątek: Krowa wchodzi do swojej Obory (punkt dojenia).
+// @todo: o ile pamiętam, to wypadałoby zmienić sygnturę z x,y uint8 na point.
 func isWalkableUnit(board *boardData, x, y uint8, mover *unit) bool {
 	currentTile := &board.Tiles[x][y]
 
