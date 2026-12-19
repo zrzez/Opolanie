@@ -131,6 +131,18 @@ func cursorForSelection(bState *battleState, tileUnderCursor *tile, targetOwner 
 			return spriteCursorFrameWhite
 		}
 
+		if selectedUnit.Type == unitShepherd {
+			return spriteCursorStop
+		}
+
+		if selectedUnit.Type == unitMage {
+			if tileUnderCursor.Unit != nil && tileUnderCursor.Unit.Exists {
+				return spriteCursorCrossRed
+			}
+
+			return spriteCursorStop
+		}
+
 		isSelfAttack := tileUnderCursor.Unit != nil && tileUnderCursor.Unit.IsSelected
 
 		if isSelfAttack {
@@ -174,19 +186,32 @@ func cursorForNoSelection(targetOwner int, playerID PlayerID) uint16 {
 
 // @todo: do przebudowy, bo sprawdzanie legalności w kursorach jest oderwane od legalności rozkazów.
 func cursorForEnemy(bState *battleState, tileUnderCursor *tile) uint16 {
+	selectedUnit, ok := bState.getUnitByID(unitID(bState.CurrentSelection.Selection.ID))
+	if !ok {
+		return spriteCursorStop
+	}
+
+	// 1. Pastuch może jedynie kraść wrogie krowy
+	if selectedUnit.Type == unitShepherd {
+		targetedUnit := tileUnderCursor.Unit
+		if targetedUnit != nil && targetedUnit.Exists && targetedUnit.Type == unitCow {
+			return spriteCursorCrossRed
+		}
+		return spriteCursorStop
+	}
+
 	targetedBuilding := tileUnderCursor.Building
 
 	if targetedBuilding != nil && targetedBuilding.Exists {
-		// Mag nie może atakować żadnych budynków
-		selectedUnit, ok := bState.getUnitByID(unitID(bState.CurrentSelection.Selection.ID))
-
-		if ok && selectedUnit.Type == unitMage {
+		// 2. Mag nie może atakować żadnych budynków
+		if selectedUnit.Type == unitMage {
 			return spriteCursorStop
 		}
 
+		// 3. Palisady i mosty
 		if targetedBuilding.Type == buildingPalisade {
 			if !targetedBuilding.IsUnderConstruction {
-				if ok && !selectedUnit.Type.canDamagePalisades() {
+				if !selectedUnit.Type.canDamagePalisades() {
 					return spriteCursorStop
 				}
 			} else {
@@ -199,6 +224,7 @@ func cursorForEnemy(bState *battleState, tileUnderCursor *tile) uint16 {
 		}
 	}
 
+	// 4. Standardowy atak na wrogie jednostki i budynki
 	return spriteCursorCrossRed
 }
 

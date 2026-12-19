@@ -79,7 +79,7 @@ func (u *unit) applyCommandState(command commandType, needsMovement bool) {
 	}
 
 	switch command {
-	case cmdUAttack:
+	case cmdUAttack, cmdUStealCow:
 		u.State = stateAttacking
 		u.setAnimationType()
 		u.AnimationCounter = 0
@@ -149,6 +149,30 @@ func (u *unit) executeStandardUnitCommand(pathfindingBudget int, bState *battleS
 
 	case cmdUIdle, cmdUStop:
 		u.actOnIdle(bState)
+	case cmdUStealCow:
+		// Sprawdzam, czy dochodzi do tego miejsca.
+		// u.stealCow
+		fmt.Println("KRADZIEJ! KRADZIEJ!")
+		if u.canAttackTargetFromCurrentPosition(bState) {
+			u.State = stateAttacking
+			u.setAnimationType()
+			u.clearPath()
+
+			if u.Delay == 0 && u.AttackCooldown == 0 {
+				u.stealCow(bState)
+			}
+		} else {
+			u.State = stateMoving
+			u.setAnimationType()
+
+			if approach, err := u.findApproachTileForTarget(u.Target, bState); err == nil {
+				u.Approach = approach
+				u.invalidatePathForRecalculation()
+			}
+
+			u.move(pathfindingBudget, bState)
+		}
+
 	default:
 		panic("coś poszło pieruńsko źle w executeStandardUnitCommand")
 	}
@@ -336,6 +360,11 @@ func (u *unit) canAttack(target *combatTarget) bool {
 
 	case target.Unit != nil:
 		// Nie możemy okaleczyć samego siebie
+		if u.Type == unitShepherd {
+			// Pastuj jest niegroźny
+			return false
+		}
+
 		return target.Unit.Exists && target.Unit.ID != u.ID
 	case target.Building != nil:
 		return canAttackBuilding(u.Type, target.Building)
@@ -351,7 +380,7 @@ func canAttackBuilding(attackerType unitType, targetBuilding *building) bool {
 	// @reminder: ten przypadek obsługuje ukończone mosty.
 	case !targetBuilding.Exists:
 		return false
-	case attackerType == unitMage:
+	case attackerType == unitMage || attackerType == unitShepherd:
 		return false
 	case targetBuilding.Type == buildingPalisade && !attackerType.canDamagePalisades():
 		return false

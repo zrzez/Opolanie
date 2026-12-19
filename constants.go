@@ -102,6 +102,7 @@ const (
 	cmdUWork      // Coś związanego z budową, ale UI nie zna szczegółów
 	cmdUBuild     // Praca jednostki na budowie
 	cmdURepair    // Praca jednostki przy naprawie budynku
+	cmdUStealCow  // Kradzież krów, tylko dla pastuchów
 	// ↑↑↑↑ Powyżej tego komentarza tylko rozkazy
 	// ↑↑↑↑ dla jednostek
 	cmdDelimiter

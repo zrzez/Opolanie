@@ -191,8 +191,7 @@ func handleGameShortcuts(bState *battleState) bool {
 			return true
 		}
 		if rl.IsKeyPressed(rl.KeyC) {
-			if (selectedUnit.Type == unitPriestess || selectedUnit.Type == unitPriest ||
-				selectedUnit.Type == unitMage) && selectedUnit.Mana >= spellBufferMagicShower {
+			if selectedUnit.Type.isCaster() && selectedUnit.Mana >= spellBufferMagicShower {
 				bState.MouseState = mouseStateCasting
 				return true
 			}
@@ -308,6 +307,7 @@ func handleBoardInitialChecks(iState inputState, bState *battleState, pState *pr
 }
 
 // Odpowiada za ustawienie odpowiedniego rozkazu dla jednostki jeśli użyto prawego przycisku myszy.
+// @todo: zmienić sygnaturę, bo mogę wskazywać wybrany kafelek a nie współrzędne same
 func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY uint8) (clickHandled bool) {
 	if !iState.IsRightMouseButtonPressed {
 		return false
@@ -315,7 +315,6 @@ func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY 
 
 	if bState.MouseState > mouseStateNormal {
 		bState.MouseState = mouseStateNormal
-		// bState.PendingBuildingType = 0
 		bState.PendingCommand = nil
 		bState.DragContext.IsActive = false
 		bState.CurrentMessage.Text = "Anulowano"
@@ -325,22 +324,13 @@ func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY 
 	}
 
 	selectedUnits := bState.getSelectedUnits()
-
 	if len(selectedUnits) == 0 {
 		return false
 	}
 
 	targetedTile := &bState.Board.Tiles[tileX][tileY]
-	targetID, targetOwner := targetedTile.getTargetFromTile()
-
-	cmdType, isCommandValid := resolveRightClickCommandType(targetedTile, targetID, targetOwner, selectedUnits, bState, iState)
-
-	if !isCommandValid {
-		return true
-	}
 
 	var targetRef targetReference
-
 	targetRef.Position = point{X: tileX, Y: tileY}
 
 	if targetedTile.Unit != nil {
@@ -353,79 +343,76 @@ func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY 
 		targetRef.Kind = targetTile
 	}
 
-	cmd := command{
-		ActionType:   cmdType,
-		ExecutorID:   0,
-		Target:       targetRef,
-		FriendlyFire: iState.IsCtrlKeyDown,
+	anyCommandValid := false
+
+	// Pętla per jednostka - tutaj decyduje się podział na atak i kradzież
+	for _, u := range selectedUnits {
+		cmdType, isCommandValid := resolveUnitRightClickCommand(u, targetedTile, bState, iState)
+
+		if isCommandValid {
+			anyCommandValid = true
+		} else {
+			continue
+		}
+
+		cmd := command{
+			ActionType:   cmdType,
+			ExecutorID:   objectID(u.ID),
+			Target:       targetRef,
+			FriendlyFire: iState.IsCtrlKeyDown,
+		}
+
+		bState.HumanPlayerState.setCommand(&cmd, bState)
 	}
 
-	bState.HumanPlayerState.setCommand(&cmd, bState)
+	// Komunikat wyświetla się TYLKO jeśli nikt z grupy nie mógł wykonać akcji
+	if !anyCommandValid && isTreeStump(targetedTile.TextureID) {
+		bState.CurrentMessage.Text = "Zaznaczone jednostki nie mogą atakować drzew!"
+		bState.CurrentMessage.Duration = 60
+	}
 
 	return true
 }
 
-// Odpowiada za dopasowanie rozkazu dla jednostki do sytuacji na planszy.
-// @reminder: @todo: wykorzystaj combatTarget, czy inną taką sturkture, bo ostatnio dodałem.
-func resolveRightClickCommandType(
-	targetTile *tile, targetID objectID, targetOwner PlayerID,
-	selectedUnits []*unit, bState *battleState, iState inputState,
+// Odpowiada za dopasowanie rozkazu dla jednostki do okoliczności na planszy.
+func resolveUnitRightClickCommand(u *unit, targetTile *tile, bState *battleState, iState inputState,
 ) (cmdType commandType, isCommandValid bool) {
 	cmdType = cmdUMove
 	isCommandValid = true
 
-	var hasAxeman bool
-
-	for _, u := range selectedUnits {
-		if u.Type == unitAxeman {
-			hasAxeman = true
-
-			break
-		}
-	}
-
-	// isNeutralBuilding := targetTile.Building != nil &&
-	//	(targetTile.Building.Type == buildingPalisade || targetTile.Building.Type == buildingBridge)
+	// Wyprowadzamy dane z combatTarget
+	target := targetTile.combatTarget()
+	targetID, targetOwner := targetTile.getTargetFromTile()
 
 	switch {
 	// 0. Chodzenie po zniszczonej palisadzie
-	case targetTile.Building != nil && targetTile.Building.Type == buildingPalisade &&
-		targetTile.Building.IsUnderConstruction:
+	case target.Building != nil && target.Building.Type == buildingPalisade && target.Building.IsUnderConstruction:
 		cmdType = cmdUMove
 
-	// 2. Atak na wrogie jednostki/budynki
+	// 1. Pastuch kradnie wrogą krowę
+	case u.Type == unitShepherd && target.Unit != nil && target.Unit.Type == unitCow && target.Unit.Owner != bState.PlayerID:
+		cmdType = cmdUStealCow
+
+	// 2. Atak na wrogie jednostki i budynki
 	case targetID != 0 && (targetOwner != bState.PlayerID || iState.IsCtrlKeyDown):
 		cmdType = cmdUAttack
 
 	// 3. Ścinanie drzewa
 	case isTreeStump(targetTile.TextureID):
-		canAttackTree := false
-
-		for _, u := range selectedUnits {
-			if u.canDamageTree(targetTile) {
-				canAttackTree = true
-
-				break
-			}
-		}
-
-		if canAttackTree {
+		if u.canDamageTree(targetTile) {
 			cmdType = cmdUAttack
 		} else {
-			bState.CurrentMessage.Text = "Zaznaczone jednostki nie mogą atakować drzew!"
-			bState.CurrentMessage.Duration = 60
 			isCommandValid = false
 		}
 
 	// 4. Nasz drwal najeżdża na naszą budowę
-	case hasAxeman && targetTile.Building != nil &&
-		targetTile.Building.IsUnderConstruction && targetOwner == bState.PlayerID:
-		cmdType = cmdUBuild
-
-	case hasAxeman && targetTile.Building != nil &&
-		!targetTile.Building.IsUnderConstruction && targetTile.Building.HP < targetTile.Building.MaxHP &&
-		targetOwner == bState.PlayerID:
-		cmdType = cmdURepair
+	case u.Type == unitAxeman && target.Building != nil && targetOwner == bState.PlayerID:
+		switch {
+		case target.Building.IsUnderConstruction:
+			cmdType = cmdUBuild
+		case target.Building.HP < target.Building.MaxHP:
+			cmdType = cmdURepair
+		}
 
 	// 5. Nieudane wydanie rozkazu pójścia w jakieś miejsce
 	case !targetTile.IsWalkable:

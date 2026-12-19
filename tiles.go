@@ -363,3 +363,8 @@ func (t *tile) getTargetFromTile() (targetID objectID, targetOwner PlayerID) {
 
 	return 0, 0
 }
+
+// Właśnie dodałem, myślę, że przyda się w resolveUnitClickCommand, input.go – 19.12.2026
+func (t *tile) combatTarget() combatTarget {
+	return combatTarget{Unit: t.Unit, Building: t.Building, Tile: t}
+}

@@ -315,3 +315,59 @@ func (u *unit) castMagicSight(board *boardData) {
 		}
 	}
 }
+
+// Metoda ta służy pastuchom (unitShepherd) do kradzieży wrogich krów.
+// @todo: sprawdź w pierwowzorze jakie było opóźnienie przy skradnięciu krowy.
+func (u *unit) stealCow(bState *battleState) {
+	// 0. Sprawdzamy, czy mamy miejsce na nową jednostkę
+	ownerPopulation := bState.getPlayerState(u.Owner).CurrentPopulation
+	canIncreasePopulation := ownerPopulation < maxUnitsPerPlayer
+
+	if !canIncreasePopulation {
+		// Nie mamy miejsca na nową jednostkę
+		u.setIdleWithReason("Nie ma miejsca dla krowy")
+
+		return
+	}
+	// 1. Sprawdzamy, czy wroga krowa
+	targetedCow, ok := bState.getUnitByID(unitID(u.Target.ID))
+	if !ok {
+		// nie udało się wziąć jednostki, może zdechła?
+		u.setIdleWithReason("Krowy nie ma")
+
+		return
+	}
+
+	if targetedCow.Type != unitCow {
+		u.setIdleWithReason("To nie jest krowa")
+
+		return
+	}
+
+	if u.Owner == targetedCow.Owner {
+		// Krowa jest nasza, nie możemy jej skraść
+		u.setIdleWithReason("Krowa już jest nasza")
+
+		return
+	}
+	// Padliną nie jesteśmy zainteresowani
+	if !targetedCow.Exists || targetedCow.HP == 0 {
+		u.setIdleWithReason("Zdechła krowa")
+		return
+	}
+
+	// 2. Zmniejszamy populację właściciela krowy
+	bState.decreasePopulation(targetedCow.Owner)
+	// 3. Zwiększamy populację właściciela pastucha
+	bState.getPlayerState(u.Owner).CurrentPopulation++
+	// 4. Zmieniamy właściciela krowy
+	targetedCow.Owner = u.Owner
+	// 5. Krowa musi wybrać sobie nową oborę
+	//    Jednocześnie nie zajmuje ona w niej miejsca.
+	//    Dlatego nie zmieniam targetedCow.BelongsTo.Food
+	targetedCow.BelongsTo = nil
+
+	// Udało się więc pastuch wykonał rozkaz, zerujemy
+	u.setIdleWithReason("Krowa skradziona")
+	u.setAttackTimings()
+}

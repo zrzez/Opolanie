@@ -249,6 +249,8 @@ func (playerS *playerState) handleUnitCommand(cmd *command, bState *battleState)
 		targetedUnit.addUnitCommand(cmd, bState)
 	case cmdUStop:
 		targetedUnit.addUnitCommand(cmd, bState)
+	case cmdUStealCow:
+		targetedUnit.addUnitCommand(cmd, bState)
 	case cmdUBuild:
 		targetedBuilding, ok2 := bState.getBuildingByID(buildingID(cmd.Target.ID))
 
