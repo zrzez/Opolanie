@@ -667,7 +667,7 @@ func (u *unit) fleeBurningTile(bState *battleState) {
 
 			electedTile := &bState.Board.Tiles[checkX][checkY]
 
-			if !electedTile.IsBurning && electedTile.Unit == nil &&
+			if !electedTile.IsBurning && electedTile.GhostEffect && electedTile.Unit == nil &&
 				isWalkableUnit(bState.Board, uint8(checkX), uint8(checkY), u) {
 				safeTiles = append(safeTiles, point{X: uint8(checkX), Y: uint8(checkY)})
 			}

@@ -203,8 +203,8 @@ func cursorForEnemy(bState *battleState, tileUnderCursor *tile) uint16 {
 	targetedBuilding := tileUnderCursor.Building
 
 	if targetedBuilding != nil && targetedBuilding.Exists {
-		// 2. Mag nie może atakować żadnych budynków
-		if selectedUnit.Type == unitMage {
+		// 2. Mag nie może atakować żadnych budynków; ↓↓↓↓↓↓↓↓↓↓ dojone krowy może zaatakować
+		if selectedUnit.Type == unitMage && tileUnderCursor.Unit == nil {
 			return spriteCursorStop
 		}
 

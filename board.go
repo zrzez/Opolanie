@@ -73,6 +73,7 @@ func (board *boardData) applyFinishedGraphics(bld *building) {
 	switch bld.Type {
 	case buildingPalisade:
 		occupiedTile := bld.OccupiedTiles[0]
+		board.Tiles[occupiedTile.X][occupiedTile.Y].IsWalkable = false
 		// Palisady muszą tworzyc spójną sieć, dlatego trzeba odświeżyć też sąsiednie kafelki
 		joinPalisade(occupiedTile.X, occupiedTile.Y, board)
 
@@ -170,7 +171,11 @@ func (board *boardData) applyPhase2Graphics(bld *building) {
 // Palisady mają wyjątkowy cykl życia: zawsze można je odbudować.
 // Dlatego potrzebują osobnej metody. Jedynym sposobem pozbycia się ich jest
 // zbudowanie budynku na nich.
-func (board *boardData) handlePalisadeDestruction(occupiedTile *tile) {
+func (board *boardData) handlePalisadeDestruction(bld *building) {
+	bld.IsUnderConstruction = true
+	bld.ConstructionPhase = constructionSite
+
+	occupiedTile := &board.Tiles[bld.OccupiedTiles[0].X][bld.OccupiedTiles[0].Y]
 	occupiedTile.TextureID = spritePalisadeDestroyed
 	occupiedTile.IsWalkable = true
 }
@@ -414,7 +419,7 @@ func findTileForAttacking(attacker *unit, targetU *unit, targetBld *building, ta
 			if board.isValidWalkableTile(coordX, coordY) {
 				// Unikamy płonących kafelków.
 				// @reminder: być może trzeba będzie unikać też nawiedzonych.
-				if board.Tiles[coordX][coordY].IsBurning {
+				if board.Tiles[coordX][coordY].IsBurning || board.Tiles[coordX][coordY].GhostEffect {
 					continue
 				}
 
@@ -432,6 +437,14 @@ func findTileForAttacking(attacker *unit, targetU *unit, targetBld *building, ta
 
 // Odpowiada za wybranie kafelka o najkrótszej drodze.
 func findBestReachableTile(u *unit, validCoords []point, board *boardData) (point, error) {
+	if u.Type == unitMage {
+		if newReachableTile, ok := getClosestOccupiedTile(&point{X: u.X, Y: u.Y}, &validCoords); ok {
+			return *newReachableTile, nil
+		}
+
+		return point{}, fmt.Errorf("Mag nie ma gdzie się teleportować")
+	}
+
 	var bestX, bestY uint8
 
 	minPathLen := math.MaxInt32

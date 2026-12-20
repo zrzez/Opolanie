@@ -292,6 +292,13 @@ func (u *unit) move(pathfindingBudget int, bState *battleState) {
 		return
 	}
 
+	// Mag się teleportuje jeżeli ma dostatecznie dużo many
+	if u.Type == unitMage && u.Mana >= spellCostTeleport {
+		u.teleport(bState)
+
+		return
+	}
+
 	u.executeAStarMovement(pathfindingBudget, bState)
 }
 
@@ -303,4 +310,68 @@ func (u *unit) handleMovementTargetReached(bState *battleState) {
 	if u.State == stateMoving && u.X == u.Target.Position.X && u.Y == u.Target.Position.Y {
 		u.handleTargetReached(bState)
 	}
+}
+
+// Obsługuje przemieszczanie się unitType == unitMage
+func (u *unit) teleport(bState *battleState) {
+	board := bState.Board
+
+	// Rozkaz SI może wskazać pole poza planszą, a dalej indeksujemy Tiles
+	// bez sprawdzania granic, więc odsiewamy to tutaj.
+	if u.Approach.X >= boardMaxX || u.Approach.Y >= boardMaxY {
+		u.setIdleWithReason("cel poza planszą")
+
+		return
+	}
+
+	// Jeżeli chcemy tylko iść, ale pole zajęte, to szukamy czegoś obok
+	if u.Command == cmdUMove && !u.approachIsSafe(board) {
+		coords, _ := findTileForAttacking(u, nil, nil, &u.Approach, board)
+
+		if newApproachTile, ok := getClosestOccupiedTile(&u.Approach, &coords); ok {
+			u.Approach = *newApproachTile
+		}
+	}
+
+	// Jeżeli nowe pole zawiodło, to czekamy
+	if !u.approachIsSafe(board) {
+		u.NoMoveTicks++
+		u.State = stateWaiting
+		u.Delay = 1
+
+		return
+	}
+
+	if !u.tryToDecreaseMana(spellCostTeleport) {
+		return
+	}
+
+	// usuwamy z planszy samego siebie
+	if board.Tiles[u.X][u.Y].Unit == u {
+		board.Tiles[u.X][u.Y].Unit = nil
+	}
+	// zmieniamy położenie na docelowe
+	u.facePoint(u.Approach)
+	u.X = u.Approach.X
+	u.Y = u.Approach.Y
+
+	// wstawiamy się w docelowe miejsce
+	board.Tiles[u.X][u.Y].Unit = u
+
+	// Ponieważ ruch mógł się nie udać, po udanym zakończeniu czyścimy
+	// liczniki związane z czekaniem i chodzeniem
+	u.resetMovementCounters()
+	u.Delay = u.MaxDelay
+}
+
+// Sprawcza, czy mag może pojawić się na Approach:
+// wolne, przechodnie, niepłonące, nienawiedzone.
+func (u *unit) approachIsSafe(board *boardData) bool {
+	if !u.canMoveTo(u.Approach.X, u.Approach.Y, board) {
+		return false
+	}
+
+	currentApproachTile := &board.Tiles[u.Approach.X][u.Approach.Y]
+
+	return !currentApproachTile.IsBurning && !currentApproachTile.GhostEffect
 }

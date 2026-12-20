@@ -125,6 +125,8 @@ func handleMagicShieldEffect(bState *battleState) {
 
 func manaRegen(bState *battleState) {
 	// 15 Hz dla 60 klatek na sekundę, aby zachować zgodność z pierwowzorem
+	// @todo: muszę to spowolnić, bo zdecydowanie zbyt szybko działa!
+	// 40 nie wydaje się być takie złe.
 	if bState.GlobalFrameCounter%4 != 0 {
 		return
 	}

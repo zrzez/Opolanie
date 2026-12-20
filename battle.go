@@ -680,10 +680,7 @@ func (bState *battleState) resolveBuildingDestruction(bld *building) {
 	// dlatego jest to pierwsze wyrażenie
 	switch bld.Type {
 	case buildingPalisade:
-		occupiedTile := &bState.Board.Tiles[bld.OccupiedTiles[0].X][bld.OccupiedTiles[0].Y]
-		bState.Board.handlePalisadeDestruction(occupiedTile)
-
-		bld.IsUnderConstruction = true
+		bState.Board.handlePalisadeDestruction(bld)
 	case buildingBridge:
 		bld.Exists = false
 		bState.Board.Tiles[bld.OccupiedTiles[0].X][bld.OccupiedTiles[0].Y].TextureID = spriteWaterMiddle

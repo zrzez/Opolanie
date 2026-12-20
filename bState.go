@@ -63,7 +63,10 @@ func (bState *battleState) placeConstructionSite(bldType buildingType, tileX, ti
 
 	// 3. Wygląd
 	bState.Board.applyConstructionGraphics(newBld)
-	processMapTiles(bState)
+
+	if bldType.isRegularBuilding() {
+		processMapTiles(bState)
+	}
 
 	// 4. Informacja dla gracza
 	bState.CurrentMessage.Text = fmt.Sprintf("Wznoszenie: %s", stats.Name)
@@ -100,6 +103,8 @@ func (bState *battleState) tryBuildStructure(bldType buildingType, tileX, tileY 
 	// Taka mechanika wymaga dodatkowego wyczyszczenia planszy.
 	if bldType.isRegularBuilding() {
 		bState.Board.clearConstructionSite(tileX, tileY, stats)
+	} else {
+		owner = colorNone
 	}
 
 	bState.placeConstructionSite(bldType, tileX, tileY, owner)

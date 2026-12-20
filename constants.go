@@ -132,6 +132,7 @@ const (
 	// Ile kosztują czary.
 	spellCostMagicShield uint16 = 50
 	spellCostMagicSight  uint16 = 25
+	spellCostTeleport    uint16 = 10
 	// Zasięg ?
 	spellCostRangeMagicSight uint8  = 14
 	spellCostMagicShower     uint16 = 5
