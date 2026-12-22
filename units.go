@@ -18,7 +18,6 @@ func (ut unitType) isMagical() bool {
 	return ut.isCaster() || ut == unitUnknown
 }
 
-// @todo muszę znaleźć u != nil && u.Exists i zastąpić tym wywołaniem.
 // liveUnit zwraca true dla żywych jednostek, usunięte lub dopiero zabite = false
 func (u *unit) isAlive() bool {
 	return u != nil && u.Exists

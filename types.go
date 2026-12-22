@@ -173,6 +173,21 @@ type combatTarget struct {
 	tile     *tile
 }
 
+func (ct *combatTarget) isAlive() bool {
+	return ct.unit.isAlive() || ct.building.isAlive()
+}
+
+func (ct *combatTarget) takeDamage(damage uint16) {
+	if ct.unit.isAlive() {
+		ct.unit.takeDamage(damage)
+
+		// zaatakowana krowa w oborze przyjmuje obrażenia, obora nie.
+		return
+	} else if ct.building.isAlive() {
+		ct.building.takeDamage(damage)
+	}
+}
+
 type economyAI struct {
 	lastBarnChecked int
 }

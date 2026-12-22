@@ -40,8 +40,7 @@ func (u *unit) attack(bState *battleState) {
 		u.State = stateAttacking
 		u.setAnimationType()
 
-		proj := u.performAttack(target, bState.HumanPlayerState.PlayerID, bState.AIEnemyState.PlayerID,
-			bState)
+		proj := u.performAttack(target, bState)
 
 		if proj != nil {
 			bState.Projectiles = append(bState.Projectiles, proj)
@@ -67,17 +66,17 @@ func (u *unit) attack(bState *battleState) {
 	u.Approach = whereToGo
 }
 
-func (u *unit) performAttack(target *combatTarget, hPID, aiPID PlayerID, bState *battleState) *projectile {
+func (u *unit) performAttack(target *combatTarget, bState *battleState) *projectile {
 	if u.AttackRange > 1 {
-		return u.performRangedAttack(target, u.Damage, hPID, aiPID)
+		return u.performRangedAttack(target, u.Damage)
 	}
 
-	u.performMeleeAttack(target, u.Damage, hPID, aiPID, bState)
+	u.performMeleeAttack(target, u.Damage, bState)
 
 	return nil
 }
 
-func (u *unit) performRangedAttack(target *combatTarget, damage uint16, hPID, aiPID PlayerID) *projectile {
+func (u *unit) performRangedAttack(target *combatTarget, damage uint16) *projectile {
 	targetCoords, ok := u.getRangedTargetCoords(target)
 	if !ok {
 		return nil
@@ -101,27 +100,18 @@ func (u *unit) performRangedAttack(target *combatTarget, damage uint16, hPID, ai
 
 	proj := spawnProjectile(projParams)
 
-	// Za stworzenie jakiegokolwiek pocisku jest przyznawane doświadczenie.
-	// Muszę dodać logikę rozdziało pomięcy celem jednostką a celem budynkiem.
-	// u.gainExperience tutaj!
-	handleGainExperience(u, target.unit, hPID, aiPID)
+	handleGainExperience(u, target)
 
 	return proj
 }
 
 // @reminder: zdobywanie doświadczenia jest niezależne od wyniku ataku. Wykonał atak→gainExperience().
-func (u *unit) performMeleeAttack(target *combatTarget, damage uint16, hPID, aiPID PlayerID, bState *battleState) {
-	switch {
-	case target.unit.isAlive():
-		target.unit.takeDamage(damage)
-		handleGainExperience(u, target.unit, hPID, aiPID)
-	case target.building.isAlive():
-		target.building.takeDamage(damage)
-		handleGainExperience(u, nil, hPID, aiPID)
-	case target.tile.isTree():
+func (u *unit) performMeleeAttack(target *combatTarget, damage uint16, bState *battleState) {
+	if target.isAlive() {
+		target.takeDamage(damage)
+		handleGainExperience(u, target)
+	} else if target.tile.isTree() {
 		target.tile.accumulateTreeCuts(bState)
-	default:
-		// @reminder: jak coś to można dodać logi tutaj
 	}
 }
 
@@ -212,10 +202,7 @@ func (u *unit) castMagicShield() {
 var magicShowerProjsBuffer = make([]*projectile, 3)
 
 // Metoda odpowiedzialna za gromobicie i deszcz ognia.
-// @todo: target to zawsze trzy kafelki na planszy do tego jednostka już je posiada
-//         (patrz u.castMagicShower) więc nie powinienem przekazywać target w sygnaturze
-//         tylko odwołać się do u.Target.Position, czegoś co „u już wie”.
-func (u *unit) magicShower(target *point, bState *battleState) []*projectile {
+func (u *unit) magicShower(bState *battleState) []*projectile {
 	// 0. Koszt czaru
 	if u.Mana < spellBufferMagicShower || !u.tryToDecreaseMana(spellCostMagicShower) {
 		return nil
@@ -227,8 +214,10 @@ func (u *unit) magicShower(target *point, bState *battleState) []*projectile {
 		return nil
 	}
 
+	targetPosition := &u.Target.Position
+
 	// 2. Bezpiecznik pozycji początkowej tworzonych pocisków
-	spawnY := target.Y
+	spawnY := targetPosition.Y
 
 	if spawnY >= 4 {
 		spawnY -= 4
@@ -240,17 +229,18 @@ func (u *unit) magicShower(target *point, bState *battleState) []*projectile {
 
 	// 3. Tworzenie opadów
 	for offset := -1; offset <= 1; offset++ {
-		spawnX := int(target.X) + offset
+		spawnX := int(targetPosition.X) + offset
 
 		if spawnX < 0 || spawnX >= int(boardMaxX) {
 			continue
 		}
 
+		// @reminder: targetX jest taki sam jak spawnX więc pomijam tutaj.
 		projParameters := projectileParameters{
 			owner:       u.Owner,
 			spawnX:      uint16(spawnX),
 			spawnY:      uint16(spawnY),
-			targetY:     uint16(target.Y),
+			targetY:     uint16(targetPosition.Y),
 			missileKind: missileKind,
 			damage:      damage,
 		}
@@ -263,15 +253,11 @@ func (u *unit) magicShower(target *point, bState *battleState) []*projectile {
 		}
 
 		// 4. Przyzanie doświadczenia za zaatakowanie
-		targetedTile := &bState.Board.tiles[spawnX][target.Y]
+		hitTile := &bState.Board.tiles[spawnX][targetPosition.Y]
+		target := &combatTarget{unit: hitTile.unit, building: hitTile.building, tile: hitTile}
 
-		switch {
-		case targetedTile.unit.isAlive():
-			handleGainExperience(u, targetedTile.unit, bState.HumanPlayerState.PlayerID, bState.AIEnemyState.PlayerID)
-		case targetedTile.building.isAlive():
-			handleGainExperience(u, nil, bState.HumanPlayerState.PlayerID, bState.AIEnemyState.PlayerID)
-		default:
-			// Nie przyznajemy nic doświadczenia za napaść na otoczenie
+		if target.isAlive() {
+			handleGainExperience(u, target)
 		}
 	}
 
@@ -291,8 +277,8 @@ func (u *unit) castMagicShower(bState *battleState) {
 	// Czarodziejski deszcz pada na trzy wybrane kafelki na planszy.
 	// Celem jest wybrana przez gracza pozycja a nie budynki lub jednostki.
 	// @reminer: powinienem to usunąć, bo u.magicShower „samo wie”, co jest celem.
-	target := &u.Target.Position
-	newProjs := u.magicShower(target, bState)
+	//target := &u.Target.Position
+	newProjs := u.magicShower(bState)
 
 	if len(newProjs) > 0 {
 		u.setRangedTimings()
