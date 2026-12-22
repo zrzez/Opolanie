@@ -18,11 +18,11 @@ func (board *boardData) registerBuilding(bld *building, startX, startY uint8) er
 	for offsetX := range stats.Width {
 		for offsetY := range stats.Height {
 			finalX, finalY := startX+offsetX, startY+offsetY
-			currentTile := &board.Tiles[finalX][finalY]
+			currentTile := &board.tiles[finalX][finalY]
 			bld.OccupiedTiles = append(bld.OccupiedTiles, point{X: finalX, Y: finalY})
 
-			currentTile.Building = bld
-			currentTile.IsWalkable = false
+			currentTile.building = bld
+			currentTile.isWalkable = false
 		}
 	}
 
@@ -37,26 +37,26 @@ func (board *boardData) clearConstructionSite(tileX, tileY uint8, bldStats build
 			cx, cy := tileX+dx, tileY+dy
 
 			// Wybieramy konkretny kafelek do sprawdzenia
-			currentTile := &board.Tiles[cx][cy]
+			currentTile := &board.tiles[cx][cy]
 
 			// Przez walidację przepuszczamy palisady w budowie
 			// Jeśli nil, to nie mamy co robić
-			if currentTile.Building == nil {
+			if currentTile.building == nil {
 				continue
 			}
 
 			// Jeśli !nil, to isFreeForConstruction gwarantuje, że
 			// trafiliśmy na palisadę w budowie i trzeba się jej pozbyć
 			// 1. Ustawiamy budynek do usunięcia z listy []*buildings w battleState
-			currentTile.Building.Exists = false
+			currentTile.building.Exists = false
 			// 2. Wywalamy tenże budynek z planszy
-			currentTile.Building = nil
+			currentTile.building = nil
 		}
 	}
 }
 
 func (board *boardData) placeRoad(tileX, tileY uint8) {
-	board.Tiles[tileX][tileY].TextureID = spriteRoadStart
+	board.tiles[tileX][tileY].textureID = spriteRoadStart
 	cx := int(tileX)
 	cy := int(tileY)
 
@@ -73,7 +73,7 @@ func (board *boardData) applyFinishedGraphics(bld *building) {
 	switch bld.Type {
 	case buildingPalisade:
 		occupiedTile := bld.OccupiedTiles[0]
-		board.Tiles[occupiedTile.X][occupiedTile.Y].IsWalkable = false
+		board.tiles[occupiedTile.X][occupiedTile.Y].isWalkable = false
 		// Palisady muszą tworzyc spójną sieć, dlatego trzeba odświeżyć też sąsiednie kafelki
 		joinPalisade(occupiedTile.X, occupiedTile.Y, board)
 
@@ -81,9 +81,9 @@ func (board *boardData) applyFinishedGraphics(bld *building) {
 
 	case buildingBridge:
 		occupiedTile := bld.OccupiedTiles[0]
-		board.Tiles[occupiedTile.X][occupiedTile.Y].IsWalkable = true
+		board.tiles[occupiedTile.X][occupiedTile.Y].isWalkable = true
 		// Z tego, co rozumiem to mosty budowane przez graczy zawsze mają ten sam wygląd
-		board.Tiles[occupiedTile.X][occupiedTile.Y].TextureID = spriteBridge01
+		board.tiles[occupiedTile.X][occupiedTile.Y].textureID = spriteBridge01
 
 		return
 
@@ -105,7 +105,7 @@ func (board *boardData) applyFinishedGraphics(bld *building) {
 				targetY := occupiedTile.Y + uint8(offsetY)
 
 				// Podmieniamy teksturę na ostateczną
-				board.Tiles[targetX][targetY].TextureID = texID
+				board.tiles[targetX][targetY].textureID = texID
 			}
 		}
 	}
@@ -119,11 +119,11 @@ func (board *boardData) applyConstructionGraphics(bld *building) {
 	switch bld.Type {
 	case buildingBridge:
 		occupiedTile := bld.OccupiedTiles[0]
-		board.Tiles[occupiedTile.X][occupiedTile.Y].TextureID = spriteBridgeConstruction
+		board.tiles[occupiedTile.X][occupiedTile.Y].textureID = spriteBridgeConstruction
 	case buildingPalisade:
 		occupiedTile := bld.OccupiedTiles[0]
-		board.Tiles[occupiedTile.X][occupiedTile.Y].TextureID = spritePalisadeDestroyed
-		board.Tiles[occupiedTile.X][occupiedTile.Y].IsWalkable = true
+		board.tiles[occupiedTile.X][occupiedTile.Y].textureID = spritePalisadeDestroyed
+		board.tiles[occupiedTile.X][occupiedTile.Y].isWalkable = true
 	default:
 		occupiedTile := bld.OccupiedTiles[0]
 
@@ -131,7 +131,7 @@ func (board *boardData) applyConstructionGraphics(bld *building) {
 			for offsetX, texID := range row {
 				targetX := occupiedTile.X + uint8(offsetX)
 				targetY := occupiedTile.Y + uint8(offsetY)
-				board.Tiles[targetX][targetY].TextureID = texID
+				board.tiles[targetX][targetY].textureID = texID
 			}
 		}
 	}
@@ -163,7 +163,7 @@ func (board *boardData) applyPhase2Graphics(bld *building) {
 			targetX := occupiedTile.X + uint8(offsetX)
 			targetY := occupiedTile.Y + uint8(offsetY)
 			// Przypisujemy nową teksturę
-			board.Tiles[targetX][targetY].TextureID = texID
+			board.tiles[targetX][targetY].textureID = texID
 		}
 	}
 }
@@ -175,9 +175,9 @@ func (board *boardData) handlePalisadeDestruction(bld *building) {
 	bld.IsUnderConstruction = true
 	bld.ConstructionPhase = constructionSite
 
-	occupiedTile := &board.Tiles[bld.OccupiedTiles[0].X][bld.OccupiedTiles[0].Y]
-	occupiedTile.TextureID = spritePalisadeDestroyed
-	occupiedTile.IsWalkable = true
+	occupiedTile := &board.tiles[bld.OccupiedTiles[0].X][bld.OccupiedTiles[0].Y]
+	occupiedTile.textureID = spritePalisadeDestroyed
+	occupiedTile.isWalkable = true
 }
 
 // Usuwa budynek z planszy i wstawia ruiny na to miejsce.
@@ -190,11 +190,11 @@ func (board *boardData) placeRuins(bld *building) {
 			targetX := occupiedTile.X + uint8(offsetX)
 			targetY := occupiedTile.Y + uint8(offsetY)
 
-			targetedTile := &board.Tiles[targetX][targetY]
+			targetedTile := &board.tiles[targetX][targetY]
 
-			targetedTile.TextureID = texID
-			targetedTile.Building = nil
-			targetedTile.IsWalkable = false
+			targetedTile.textureID = texID
+			targetedTile.building = nil
+			targetedTile.isWalkable = false
 		}
 	}
 }
@@ -206,10 +206,10 @@ func (board *boardData) isValidWalkableTile(x, y int8) bool {
 		return false
 	}
 
-	currentTile := &board.Tiles[x][y]
+	currentTile := &board.tiles[x][y]
 
 	// Sprawdzamy kafelek jest przechodni i nie ma na nim żadnego obiektu
-	return currentTile.IsWalkable && currentTile.Unit == nil && currentTile.Building == nil
+	return currentTile.isWalkable && currentTile.unit == nil && currentTile.building == nil
 }
 
 // @reminder: to może być źródłem błędów przy bardziej wymagających przypadkach.
@@ -274,8 +274,8 @@ func (board *boardData) bldNeighborCoords(bld *building) []point {
 
 func (board *boardData) hasFreeTileInList(electedTiles []point) bool {
 	for _, electedTile := range electedTiles {
-		if board.Tiles[electedTile.X][electedTile.Y].Unit == nil &&
-			board.Tiles[electedTile.X][electedTile.Y].IsWalkable {
+		if board.tiles[electedTile.X][electedTile.Y].unit == nil &&
+			board.tiles[electedTile.X][electedTile.Y].isWalkable {
 			return true
 		}
 	}
@@ -291,7 +291,7 @@ func (board *boardData) hasSpaceAroundBuilding(bld *building) bool {
 
 func (board *boardData) getFreeTileInList(electedCoords []point) (point, bool) {
 	for _, checkTile := range electedCoords {
-		if board.Tiles[checkTile.X][checkTile.Y].Unit == nil && board.Tiles[checkTile.X][checkTile.Y].IsWalkable {
+		if board.tiles[checkTile.X][checkTile.Y].unit == nil && board.tiles[checkTile.X][checkTile.Y].isWalkable {
 			return point{X: checkTile.X, Y: checkTile.Y}, true
 		}
 	}
@@ -390,7 +390,7 @@ func findTileForAttacking(attacker *unit, targetU *unit, targetBld *building, ta
 		targetX, targetY = targetU.X, targetU.Y
 	case targetTile != nil:
 		targetX, targetY = targetTile.X, targetTile.Y
-		isTreeTarget = targetTile.X > 0 && board.Tiles[targetTile.X][targetTile.Y].isTree()
+		isTreeTarget = targetTile.X > 0 && board.tiles[targetTile.X][targetTile.Y].isTree()
 
 		if isTreeTarget {
 			forbiddenX = int8(targetTile.X - 1)
@@ -419,7 +419,7 @@ func findTileForAttacking(attacker *unit, targetU *unit, targetBld *building, ta
 			if board.isValidWalkableTile(coordX, coordY) {
 				// Unikamy płonących kafelków.
 				// @reminder: być może trzeba będzie unikać też nawiedzonych.
-				if board.Tiles[coordX][coordY].IsBurning || board.Tiles[coordX][coordY].GhostEffect {
+				if board.tiles[coordX][coordY].isBurning || board.tiles[coordX][coordY].ghostEffect {
 					continue
 				}
 

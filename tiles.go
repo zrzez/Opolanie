@@ -134,7 +134,7 @@ func (t *tile) isTree() bool {
 }
 
 func (t *tile) isDryTree() bool {
-	return t.treeState == treeStraight && t.TextureID == spriteDryTreeStump00
+	return t.treeState == treeStraight && t.textureID == spriteDryTreeStump00
 }
 
 func (t *tile) isStandingTree() bool {
@@ -150,20 +150,20 @@ func (t *tile) isFallenTree() bool {
 }
 
 func (t *tile) isBurntTree() bool {
-	return t.IsBurnt && t.isTree()
+	return t.isBurnt && t.isTree()
 }
 
 // Płomienie
 
 func (t *tile) setOnFire(fireSize uint16, bState *battleState) {
-	if isWater(t.TextureID) {
+	if isWater(t.textureID) {
 		return
 	}
 
-	t.IsBurning = true
-	t.BurnElapsed = fireSize - bigBurn
+	t.isBurning = true
+	t.burnElapsed = fireSize - bigBurn
 
-	if !isTreeStump(t.TextureID) {
+	if !isTreeStump(t.textureID) {
 		t.hasAsh = true
 	}
 
@@ -172,60 +172,60 @@ func (t *tile) setOnFire(fireSize uint16, bState *battleState) {
 
 func (t *tile) processNormalFire() {
 	// Gromadzenie się popiołu
-	t.AshIntensity += ashAccumulationRate
+	t.ashIntensity += ashAccumulationRate
 
-	if t.AshIntensity > 1.0 {
-		t.AshIntensity = 1.0
+	if t.ashIntensity > 1.0 {
+		t.ashIntensity = 1.0
 	}
 
 	// Właściwe płonięcie
-	t.BurnElapsed++
+	t.burnElapsed++
 
 	var currentFireSprite uint16
 
 	switch {
-	case t.BurnElapsed < bigBurn:
+	case t.burnElapsed < bigBurn:
 		{
 			currentFireSprite = spriteFire00
 		}
-	case t.BurnElapsed < midBurn:
+	case t.burnElapsed < midBurn:
 		{
 			currentFireSprite = spriteFire04
 		}
-	case t.BurnElapsed < minBurn:
+	case t.burnElapsed < minBurn:
 		{
 			currentFireSprite = spriteFire08
 		}
 	default:
-		t.IsBurning = false
-		t.AshAge = 0
-		t.AshProcessState = ashDecaying
+		t.isBurning = false
+		t.ashAge = 0
+		t.ashProcessState = ashDecaying
 
 		return
 	}
 
-	t.BurnOverlayID = currentFireSprite
+	t.burnOverlayID = currentFireSprite
 }
 
 func (t *tile) processAshDecay() {
 	// Płonące kafelki nie tracą popiołu
-	if t.IsBurning {
+	if t.isBurning {
 		return
 	}
 
 	// Jeśli nie ma popiołu lub są śladowe ilości to wychodzimy
-	if !t.hasAsh || t.AshIntensity < 0.01 {
+	if !t.hasAsh || t.ashIntensity < 0.01 {
 		return
 	}
 
-	switch t.AshProcessState {
+	switch t.ashProcessState {
 	case ashDecaying:
-		t.AshIntensity *= 1.0 - ashDecayRate
+		t.ashIntensity *= 1.0 - ashDecayRate
 
-		if t.AshAge >= totalAshLifetime {
+		if t.ashAge >= totalAshLifetime {
 			t.hasAsh = false
-			t.AshIntensity = 0.0
-			t.AshProcessState = ashFinished
+			t.ashIntensity = 0.0
+			t.ashProcessState = ashFinished
 		}
 	case ashFinished:
 		return
@@ -235,8 +235,8 @@ func (t *tile) processAshDecay() {
 		return
 	}
 
-	t.CurrentAshAlpha = t.AshIntensity
-	t.AshAge++
+	t.currentAshAlpha = t.ashIntensity
+	t.ashAge++
 }
 
 // @todo: z moich obserwacji wynika, że drzewo podpalone odpryskiem szybciej się spala.
@@ -244,70 +244,70 @@ func (t *tile) processAshDecay() {
 // ze względu na mniejszy początkowy ogień!
 func (t *tile) processTreeFire(bState *battleState) {
 	// Właściwe płonięcie
-	t.BurnElapsed++
+	t.burnElapsed++
 
 	var currentFireSprite uint16
 
 	switch {
-	case t.BurnElapsed < bigBurn:
+	case t.burnElapsed < bigBurn:
 		{
 			currentFireSprite = spriteFire00
 		}
-	case t.BurnElapsed < midBurn:
+	case t.burnElapsed < midBurn:
 		{
 			currentFireSprite = spriteFire04
 		}
-	case t.BurnElapsed < minBurn:
+	case t.burnElapsed < minBurn:
 		{
 			currentFireSprite = spriteFire08
 		}
 	default:
 		// czy mogę tego jeszcze nie zmieniać na FAŁSZ?
-		t.IsBurning = false
+		t.isBurning = false
 		t.processBurntTree(bState)
 
 		return
 	}
 
-	t.BurnOverlayID = currentFireSprite
+	t.burnOverlayID = currentFireSprite
 }
 
 func (t *tile) processBurntTree(bState *battleState) {
 	// Ustalamy tekstury odpowiadające spalonym drzewom.
-	if t.TextureID < spriteTreeStump03 {
-		t.TextureID = spriteTreeBurntStump00
+	if t.textureID < spriteTreeStump03 {
+		t.textureID = spriteTreeBurntStump00
 	} else {
-		t.TextureID = spriteTreeBurntStump01
+		t.textureID = spriteTreeBurntStump01
 	}
 
 	// Obalamy spalone drzewo
-	t.IsBurnt = true
+	t.isBurnt = true
 	t.treeFall(bState)
 }
 
 // Odpowiada za zadanie obrażeń jednostce lub budynkowi, który się znajduje na danym kafelku.
 func (t *tile) applyFireDamage() {
-	if !t.IsBurning {
+	if !t.isBurning {
 		return
 	}
 
-	if t.Unit != nil && t.Unit.Exists {
-		t.Unit.takeDamage(burnDamage)
+	if t.unit.isAlive() {
+		t.unit.takeDamage(burnDamage)
 	}
 
-	if t.Building != nil && t.Building.Exists {
-		t.Building.takeDamage(burnDamage)
+	if t.building.isAlive() {
+		t.building.takeDamage(burnDamage)
 	}
 }
 
 // Odpowiada za zadanie obrażeń jednostce lub budynkowi, który się znajduje na danym kafelku.
 func (t *tile) applyFallingTreeDamage() {
-	if t.Unit != nil && t.Unit.Exists {
-		t.Unit.takeDamage(fallingTreeDamage)
+	if t.unit.isAlive() {
+		t.unit.takeDamage(fallingTreeDamage)
 	}
 
-	if t.Building != nil && t.Building.Exists {
-		t.Building.takeDamage(fallingTreeDamage)
+	if t.building.isAlive() {
+		t.building.takeDamage(fallingTreeDamage)
 	}
 }
 
@@ -342,9 +342,9 @@ func (t *tile) treeFall(bState *battleState) {
 
 func (t *tile) ghost(ghostDamage uint16, bState *battleState) {
 	// 1. Ustawiamy wszystkie parametry dla kafelka z duchem
-	t.GhostEffect = true
-	t.GhostEffectCounter = 40
-	t.GhostDamage = ghostDamage
+	t.ghostEffect = true
+	t.ghostEffectCounter = 40
+	t.ghostDamage = ghostDamage
 
 	// 2. Dodajemy ducha do listy
 	// w effects.go będzie osobna funkcja z logiką efektu ducha
@@ -355,10 +355,10 @@ func (t *tile) ghost(ghostDamage uint16, bState *battleState) {
 // @reminder: zwracanie właściciela „zero” jako brak będzie pewnie kłopotliwe.
 // @todo: do przebudowy
 func (t *tile) getTargetFromTile() (targetID objectID, targetOwner PlayerID) {
-	if t.Unit != nil {
-		return objectID(t.Unit.ID), t.Unit.Owner
-	} else if t.Building != nil {
-		return objectID(t.Building.ID), t.Building.Owner
+	if t.unit != nil {
+		return objectID(t.unit.ID), t.unit.Owner
+	} else if t.building != nil {
+		return objectID(t.building.ID), t.building.Owner
 	}
 
 	return 0, 0
@@ -366,5 +366,5 @@ func (t *tile) getTargetFromTile() (targetID objectID, targetOwner PlayerID) {
 
 // Właśnie dodałem, myślę, że przyda się w resolveUnitClickCommand, input.go – 19.12.2026
 func (t *tile) combatTarget() combatTarget {
-	return combatTarget{Unit: t.Unit, Building: t.Building, Tile: t}
+	return combatTarget{unit: t.unit, building: t.building, tile: t}
 }

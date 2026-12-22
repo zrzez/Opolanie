@@ -25,9 +25,9 @@ func (u *unit) executeAStarMovement(pathfindingBudget int, bState *battleState) 
 
 func (u *unit) ensureValidPath(pathfindingBudget int, bState *battleState) bool {
 	if u.Command.isInteraction() {
-		approachTile := &bState.Board.Tiles[u.Approach.X][u.Approach.Y]
+		approachTile := &bState.Board.tiles[u.Approach.X][u.Approach.Y]
 
-		if approachTile.Unit != nil && approachTile.Unit.ID != u.ID {
+		if approachTile.unit != nil && approachTile.unit.ID != u.ID {
 			newApproach, err := u.calculateApproachTile(u.Target, bState)
 			if err == nil {
 				u.Approach = newApproach
@@ -174,8 +174,8 @@ func (u *unit) hasValidPath(bState *battleState) bool {
 	case targetBuilding:
 		return true
 	case targetUnit:
-		if target.Unit != nil {
-			return u.Target.Position.X == target.Unit.X && u.Target.Position.Y == target.Unit.Y
+		if target.unit != nil {
+			return u.Target.Position.X == target.unit.X && u.Target.Position.Y == target.unit.Y
 		}
 	case targetNone:
 		// nie wiem co to miałoby oznaczać
@@ -203,10 +203,10 @@ func (u *unit) canMoveTo(x, y uint8, board *boardData) bool {
 		return false
 	}
 
-	currentTile := &board.Tiles[x][y]
+	currentTile := &board.tiles[x][y]
 
 	// Zderzenia z jednostkami
-	if currentTile.Unit != nil && currentTile.Unit.ID != u.ID {
+	if currentTile.unit != nil && currentTile.unit.ID != u.ID {
 		return false
 	}
 
@@ -239,8 +239,8 @@ func (bld *building) calculateMilkingSpot() (uint8, uint8, bool) {
 
 // executeMove wykonuje ruch na nową pozycję.
 func (u *unit) executeMove(x, y uint8, board *boardData) {
-	if board.Tiles[u.X][u.Y].Unit == u {
-		board.Tiles[u.X][u.Y].Unit = nil
+	if board.tiles[u.X][u.Y].unit == u {
+		board.tiles[u.X][u.Y].unit = nil
 	}
 
 	oldX, oldY := u.X, u.Y
@@ -248,7 +248,7 @@ func (u *unit) executeMove(x, y uint8, board *boardData) {
 	u.X, u.Y = x, y
 
 	// Ustaw na nowej pozycji
-	board.Tiles[u.X][u.Y].Unit = u
+	board.tiles[u.X][u.Y].unit = u
 
 	u.PathIndex++
 	u.updateMovementAnimation(oldX, oldY)
@@ -313,6 +313,8 @@ func (u *unit) handleMovementTargetReached(bState *battleState) {
 }
 
 // Obsługuje przemieszczanie się unitType == unitMage
+// @todo: jeżeli mamy się teleportować to trzeba dać uruchomienie „atak”.
+//         inaczej nie będzie widać, że cokolwiek rzucił.
 func (u *unit) teleport(bState *battleState) {
 	board := bState.Board
 
@@ -347,8 +349,8 @@ func (u *unit) teleport(bState *battleState) {
 	}
 
 	// usuwamy z planszy samego siebie
-	if board.Tiles[u.X][u.Y].Unit == u {
-		board.Tiles[u.X][u.Y].Unit = nil
+	if board.tiles[u.X][u.Y].unit == u {
+		board.tiles[u.X][u.Y].unit = nil
 	}
 	// zmieniamy położenie na docelowe
 	u.facePoint(u.Approach)
@@ -356,7 +358,7 @@ func (u *unit) teleport(bState *battleState) {
 	u.Y = u.Approach.Y
 
 	// wstawiamy się w docelowe miejsce
-	board.Tiles[u.X][u.Y].Unit = u
+	board.tiles[u.X][u.Y].unit = u
 
 	// Ponieważ ruch mógł się nie udać, po udanym zakończeniu czyścimy
 	// liczniki związane z czekaniem i chodzeniem
@@ -371,7 +373,7 @@ func (u *unit) approachIsSafe(board *boardData) bool {
 		return false
 	}
 
-	currentApproachTile := &board.Tiles[u.Approach.X][u.Approach.Y]
+	currentApproachTile := &board.tiles[u.Approach.X][u.Approach.Y]
 
-	return !currentApproachTile.IsBurning && !currentApproachTile.GhostEffect
+	return !currentApproachTile.isBurning && !currentApproachTile.ghostEffect
 }

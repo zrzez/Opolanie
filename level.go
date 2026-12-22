@@ -21,25 +21,25 @@ func initBoard(bState *battleState) {
 	for boardColumn := uint8(0); boardColumn < boardMaxX; boardColumn++ {
 		for boardRow := uint8(0); boardRow < boardMaxY; boardRow++ {
 			// Dostęp do kafelka przez wskaźnik
-			currentTile := &bState.Board.Tiles[boardColumn][boardRow]
+			currentTile := &bState.Board.tiles[boardColumn][boardRow]
 
 			// Wartości domyślne
-			currentTile.X = boardColumn
-			currentTile.Y = boardRow
-			currentTile.TextureID = spriteGrassStart
-			currentTile.Unit = nil
-			currentTile.Building = nil
-			currentTile.Visibility = visibilityUnexplored // Na start wszystko czarne (gdy wdrożymy mgłę)
+			currentTile.x = boardColumn
+			currentTile.y = boardRow
+			currentTile.textureID = spriteGrassStart
+			currentTile.unit = nil
+			currentTile.building = nil
+			currentTile.visibility = visibilityUnexplored // Na start wszystko czarne (gdy wdrożymy mgłę)
 
 			// Ustawianie przejezdności
 			// Granice mapy są nieprzejezdne
 			if boardColumn == 0 || boardColumn == boardMaxX-1 || boardRow == 0 || boardRow == boardMaxY-1 {
-				currentTile.IsWalkable = false
+				currentTile.isWalkable = false
 			} else {
-				currentTile.IsWalkable = true
+				currentTile.isWalkable = true
 			}
 
-			currentTile.MovementCost = 1.0
+			currentTile.movementCost = 1.0
 		}
 	}
 
@@ -139,41 +139,41 @@ func (l *jsonLevelLoader) clearGameState(bState *battleState) {
 }
 
 func configureTile(currentTile *tile, graphicID uint16) {
-	currentTile.IsWalkable = true
-	currentTile.MovementCost = 1.0
+	currentTile.isWalkable = true
+	currentTile.movementCost = 1.0
 	// ↓↓↓ Powinienem się zastanowić, co otwarcie deklarować
 	// ↓↓↓ bo niektóre wartości są domyślnie ustawiane prawidłowo
 	// currentTile.treeState = noTree
 
 	if isWater(graphicID) {
-		currentTile.IsWalkable = false
+		currentTile.isWalkable = false
 	}
 
 	if isRockNonWalkable(graphicID) {
-		currentTile.IsWalkable = false
+		currentTile.isWalkable = false
 	}
 
 	if isDirtRoad(graphicID) {
-		currentTile.MovementCost = 0.5
+		currentTile.movementCost = 0.5
 	}
 
 	if isTreeStump(graphicID) || isRuin(graphicID) {
-		currentTile.IsWalkable = false
+		currentTile.isWalkable = false
 	}
 
 	if isGadget(graphicID) {
 		switch graphicID {
 		case spriteGadget02, spriteGadget03, spriteGadget13:
-			currentTile.IsWalkable = true
+			currentTile.isWalkable = true
 		default:
-			currentTile.IsWalkable = false
+			currentTile.isWalkable = false
 		}
 	}
 
 	if state, isBurnt, isWalkableOverride := classifyTreeFromTexture(graphicID); state != noTree {
 		currentTile.treeState = state
-		currentTile.IsBurnt = isBurnt
-		currentTile.IsWalkable = isWalkableOverride
+		currentTile.isBurnt = isBurnt
+		currentTile.isWalkable = isWalkableOverride
 	}
 }
 
@@ -223,10 +223,10 @@ func (l *jsonLevelLoader) applyTerrain(terrain *jsonTerrainData, bState *battleS
 
 			// 2. Pobranie wskaźnika na kafelek
 			tX, tY := uint8(xAxis), uint8(yAxis)
-			currentTile := &bState.Board.Tiles[tX][tY]
+			currentTile := &bState.Board.tiles[tX][tY]
 
 			// 3. Przypisanie grafiki
-			currentTile.TextureID = graphicID
+			currentTile.textureID = graphicID
 
 			// 4. Przetworzenie
 			configureTile(currentTile, graphicID)
@@ -321,7 +321,7 @@ func (l *jsonLevelLoader) applyUnits(units []jsonUnitData, bState *battleState) 
 		newUnit.Owner = unitOwnerID
 
 		// Wstawiamy na planszę
-		bState.Board.Tiles[newUnit.X][newUnit.Y].Unit = newUnit
+		bState.Board.tiles[newUnit.X][newUnit.Y].unit = newUnit
 
 		// Dodajemy do listy jednostek
 		bState.Units = append(bState.Units, newUnit)

@@ -18,6 +18,12 @@ func (ut unitType) isMagical() bool {
 	return ut.isCaster() || ut == unitUnknown
 }
 
+// @todo muszę znaleźć u != nil && u.Exists i zastąpić tym wywołaniem.
+// liveUnit zwraca true dla żywych jednostek, usunięte lub dopiero zabite = false
+func (u *unit) isAlive() bool {
+	return u != nil && u.Exists
+}
+
 // increaseManaUnit zwiększa manę jednostki o amount.
 // Pilnuje, aby u.Mana <= u.MaxMana.
 func (u *unit) increaseManaUnit(amount uint16) {
@@ -184,7 +190,7 @@ func (ct commandType) isInteraction() bool {
 
 // caDamageTree sprawdza, czy jednostka może zaatakować dane drzewo.
 func (u *unit) canDamageTree(treeTile *tile) bool {
-	if !treeTile.isStandingTree() || treeTile.IsBurning {
+	if !treeTile.isStandingTree() || treeTile.isBurning {
 		return false
 	}
 
@@ -238,14 +244,14 @@ func (u *unit) updateMovementAnimation(prevX, prevY uint8) {
 func (u *unit) faceTarget(target *combatTarget) {
 	var tx, ty uint8
 
-	if target.Unit != nil {
-		tx, ty = target.Unit.X, target.Unit.Y
-	} else if target.Building != nil {
+	if target.unit != nil {
+		tx, ty = target.unit.X, target.unit.Y
+	} else if target.building != nil {
 		// Dla budynków celujemy w ich środek lub najbliższy punkt
-		targetCoords, _ := getClosestOccupiedTile(&point{X: u.X, Y: u.Y}, &target.Building.OccupiedTiles)
+		targetCoords, _ := getClosestOccupiedTile(&point{X: u.X, Y: u.Y}, &target.building.OccupiedTiles)
 		tx, ty = targetCoords.X, targetCoords.Y
-	} else if target.Tile != nil {
-		tx, ty = target.Tile.X, target.Tile.Y
+	} else if target.tile != nil {
+		tx, ty = target.tile.x, target.tile.y
 	} else {
 		return
 	}

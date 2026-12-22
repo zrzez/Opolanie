@@ -87,11 +87,11 @@ func TestUnit_calculateDistanceToTarget(t *testing.T) {
 		target *combatTarget
 		want   uint8
 	}{
-		{"unit chebyshev", &combatTarget{Unit: &unit{X: 13, Y: 12}}, 3},
-		{"unit same tile", &combatTarget{Unit: &unit{X: 10, Y: 10}}, 0},
-		{"tile chebyshev", &combatTarget{Tile: &tile{X: 8, Y: 15}}, 5},
-		{"3x3 building measures to nearest edge", &combatTarget{Building: bld}, 10},
-		{"palisade single tile", &combatTarget{Building: pal}, 3},
+		{"unit chebyshev", &combatTarget{unit: &unit{X: 13, Y: 12}}, 3},
+		{"unit same tile", &combatTarget{unit: &unit{X: 10, Y: 10}}, 0},
+		{"tile chebyshev", &combatTarget{tile: &tile{x: 8, y: 15}}, 5},
+		{"3x3 building measures to nearest edge", &combatTarget{building: bld}, 10},
+		{"palisade single tile", &combatTarget{building: pal}, 3},
 	}
 
 	for _, tt := range tests {
@@ -148,13 +148,13 @@ func TestUnit_canAttack(t *testing.T) {
 		target *combatTarget
 		want   bool
 	}{
-		{"enemy unit", &combatTarget{Unit: enemy}, true},
-		{"self", &combatTarget{Unit: self}, false},
-		{"dead unit", &combatTarget{Unit: dead}, false},
-		{"dry tree by axeman", &combatTarget{Tile: dryTree}, true},
-		{"green tree by axeman", &combatTarget{Tile: greenTree}, false},
-		{"plain tile", &combatTarget{Tile: &tile{}}, false},
-		{"barn", &combatTarget{Building: newTestBuilding(9, buildingBarn, point{X: 1, Y: 1}, testAIPlayer)}, true},
+		{"enemy unit", &combatTarget{unit: enemy}, true},
+		{"self", &combatTarget{unit: self}, false},
+		{"dead unit", &combatTarget{unit: dead}, false},
+		{"dry tree by axeman", &combatTarget{tile: dryTree}, true},
+		{"green tree by axeman", &combatTarget{tile: greenTree}, false},
+		{"plain tile", &combatTarget{tile: &tile{}}, false},
+		{"barn", &combatTarget{building: newTestBuilding(9, buildingBarn, point{X: 1, Y: 1}, testAIPlayer)}, true},
 		{"empty target", &combatTarget{}, false},
 	}
 
@@ -193,17 +193,17 @@ func TestUnit_validateAttackTarget(t *testing.T) {
 		target       *combatTarget
 		wantErr      bool
 	}{
-		{"enemy unit ok", attacker, false, &combatTarget{Unit: enemy}, false},
-		{"friendly unit forbidden", attacker, false, &combatTarget{Unit: friendly}, true},
-		{"friendly unit allowed with friendly fire", attacker, true, &combatTarget{Unit: friendly}, false},
-		{"dead unit", attacker, false, &combatTarget{Unit: corpse}, true},
-		{"enemy barn ok", attacker, false, &combatTarget{Building: enemyBarn}, false},
-		{"own barn forbidden", attacker, false, &combatTarget{Building: ownBarn}, true},
-		{"palisade by archer forbidden", attacker, false, &combatTarget{Building: enemyPal}, true},
-		{"palisade by axeman ok", axeman, false, &combatTarget{Building: enemyPal}, false},
-		{"ruined building", attacker, false, &combatTarget{Building: ruin}, true},
-		{"standing tree ok", attacker, false, &combatTarget{Tile: standing}, false},
-		{"fallen tree", attacker, false, &combatTarget{Tile: stump}, true},
+		{"enemy unit ok", attacker, false, &combatTarget{unit: enemy}, false},
+		{"friendly unit forbidden", attacker, false, &combatTarget{unit: friendly}, true},
+		{"friendly unit allowed with friendly fire", attacker, true, &combatTarget{unit: friendly}, false},
+		{"dead unit", attacker, false, &combatTarget{unit: corpse}, true},
+		{"enemy barn ok", attacker, false, &combatTarget{building: enemyBarn}, false},
+		{"own barn forbidden", attacker, false, &combatTarget{building: ownBarn}, true},
+		{"palisade by archer forbidden", attacker, false, &combatTarget{building: enemyPal}, true},
+		{"palisade by axeman ok", axeman, false, &combatTarget{building: enemyPal}, false},
+		{"ruined building", attacker, false, &combatTarget{building: ruin}, true},
+		{"standing tree ok", attacker, false, &combatTarget{tile: standing}, false},
+		{"fallen tree", attacker, false, &combatTarget{tile: stump}, true},
 	}
 
 	for _, tt := range tests {
@@ -221,11 +221,11 @@ func TestUnit_validateAttackTarget(t *testing.T) {
 func TestUnit_canAttackTarget(t *testing.T) {
 	u := &unit{X: 5, Y: 5, AttackRange: 3}
 
-	if !u.canAttackTarget(&combatTarget{Unit: &unit{X: 8, Y: 5}}) {
+	if !u.canAttackTarget(&combatTarget{unit: &unit{X: 8, Y: 5}}) {
 		t.Error("target at range 3 should be attackable")
 	}
 
-	if u.canAttackTarget(&combatTarget{Unit: &unit{X: 9, Y: 5}}) {
+	if u.canAttackTarget(&combatTarget{unit: &unit{X: 9, Y: 5}}) {
 		t.Error("target at range 4 should be out of reach")
 	}
 }
@@ -240,9 +240,9 @@ func TestUnit_getRangedTargetCoords(t *testing.T) {
 		want   point
 		wantOK bool
 	}{
-		{"unit", &combatTarget{Unit: &unit{X: 7, Y: 8}}, point{X: 7, Y: 8}, true},
-		{"tile", &combatTarget{Tile: &tile{X: 2, Y: 3}}, point{X: 2, Y: 3}, true},
-		{"building closest tile", &combatTarget{Building: bld}, point{X: 10, Y: 10}, true},
+		{"unit", &combatTarget{unit: &unit{X: 7, Y: 8}}, point{X: 7, Y: 8}, true},
+		{"tile", &combatTarget{tile: &tile{x: 2, y: 3}}, point{X: 2, Y: 3}, true},
+		{"building closest tile", &combatTarget{building: bld}, point{X: 10, Y: 10}, true},
 		{"empty", &combatTarget{}, point{}, false},
 	}
 
@@ -276,11 +276,11 @@ func TestUnit_handleTargetPostAttack(t *testing.T) {
 		wantState unitState
 		wantCmd   commandType
 	}{
-		{"living unit keeps attacking", &combatTarget{Unit: alive}, stateAttacking, cmdUAttack},
-		{"dead unit goes idle", &combatTarget{Unit: dead}, stateIdle, cmdUIdle},
-		{"standing building keeps attacking", &combatTarget{Building: barn}, stateAttacking, cmdUAttack},
-		{"destroyed building goes idle", &combatTarget{Building: ruin}, stateIdle, cmdUIdle},
-		{"bridge is never destroyed", &combatTarget{Building: bridge}, stateAttacking, cmdUAttack},
+		{"living unit keeps attacking", &combatTarget{unit: alive}, stateAttacking, cmdUAttack},
+		{"dead unit goes idle", &combatTarget{unit: dead}, stateIdle, cmdUIdle},
+		{"standing building keeps attacking", &combatTarget{building: barn}, stateAttacking, cmdUAttack},
+		{"destroyed building goes idle", &combatTarget{building: ruin}, stateIdle, cmdUIdle},
+		{"bridge is never destroyed", &combatTarget{building: bridge}, stateAttacking, cmdUAttack},
 	}
 
 	for _, tt := range tests {
@@ -387,7 +387,7 @@ func TestUnit_findApproachTileForTarget(t *testing.T) {
 			t.Errorf("approach %+v is %d tiles from the target, want 1", approach, d)
 		}
 
-		if bState.Board.Tiles[approach.X][approach.Y].Unit != nil {
+		if bState.Board.tiles[approach.X][approach.Y].unit != nil {
 			t.Error("approach tile must be empty")
 		}
 	})
@@ -419,7 +419,7 @@ func TestUnit_findApproachTileForTarget(t *testing.T) {
 		for dx := -1; dx <= 1; dx++ {
 			for dy := -1; dy <= 1; dy++ {
 				if dx != 0 || dy != 0 {
-					bState.Board.Tiles[40+dx][40+dy].IsWalkable = false
+					bState.Board.tiles[40+dx][40+dy].isWalkable = false
 				}
 			}
 		}
@@ -475,8 +475,8 @@ func TestUnit_addUnitCommand(t *testing.T) {
 	t.Run("attack on adjacent enemy keeps attack command with adjacent approach", func(t *testing.T) {
 		bState, u, enemy := newScenario(t)
 		enemy.X = 6
-		bState.Board.Tiles[10][5].Unit = nil
-		bState.Board.Tiles[6][5].Unit = enemy
+		bState.Board.tiles[10][5].unit = nil
+		bState.Board.tiles[6][5].unit = enemy
 
 		u.addUnitCommand(&command{ActionType: cmdUAttack, Target: unitTargetRef(enemy)}, bState)
 
@@ -547,7 +547,7 @@ func TestUnit_canAttackTargetFromCurrentPosition(t *testing.T) {
 		placeUnit(t, bState, enemy)
 		u.Target = unitTargetRef(enemy)
 		u.Path = []point{{X: 5, Y: 5}}
-		bState.Board.Tiles[5][5].IsBurning = true
+		bState.Board.tiles[5][5].isBurning = true
 
 		if u.canAttackTargetFromCurrentPosition(bState) {
 			t.Error("standing in fire must never allow attacking")
@@ -575,7 +575,7 @@ func TestUnit_canAttackTargetFromCurrentPosition(t *testing.T) {
 
 	t.Run("axeman avoids tile where the tree will fall", func(t *testing.T) {
 		bState := newTestBattleState()
-		makeStandingTree(&bState.Board.Tiles[10][10], true)
+		makeStandingTree(&bState.Board.tiles[10][10], true)
 		axe := newTestUnit(1, unitAxeman, 9, 10, testHumanPlayer)
 		placeUnit(t, bState, axe)
 		axe.Command = cmdUAttack
@@ -597,11 +597,11 @@ func TestUnit_fleeBurningTile(t *testing.T) {
 	bState := newTestBattleState()
 	u := newTestUnit(1, unitArcher, 20, 20, testHumanPlayer)
 	placeUnit(t, bState, u)
-	bState.Board.Tiles[20][20].IsBurning = true
+	bState.Board.tiles[20][20].isBurning = true
 	// Bezpośredni sąsiedzi też płoną, ucieczka musi sięgnąć dalej.
 	for dx := -1; dx <= 1; dx++ {
 		for dy := -1; dy <= 1; dy++ {
-			bState.Board.Tiles[20+dx][20+dy].IsBurning = true
+			bState.Board.tiles[20+dx][20+dy].isBurning = true
 		}
 	}
 
@@ -609,7 +609,7 @@ func TestUnit_fleeBurningTile(t *testing.T) {
 
 	assertState(t, u, stateMoving, cmdUMove)
 
-	if bState.Board.Tiles[u.Approach.X][u.Approach.Y].IsBurning {
+	if bState.Board.tiles[u.Approach.X][u.Approach.Y].isBurning {
 		t.Errorf("approach %+v is still on fire", u.Approach)
 	}
 
@@ -628,7 +628,7 @@ func TestUnit_fleeBurningTile(t *testing.T) {
 
 		for x := 14; x <= 25; x++ {
 			for y := 14; y <= 25; y++ {
-				bState.Board.Tiles[x][y].IsBurning = true
+				bState.Board.tiles[x][y].isBurning = true
 			}
 		}
 
@@ -642,7 +642,7 @@ func TestUnit_actOnIdle(t *testing.T) {
 		bState := newTestBattleState()
 		cow := newTestUnit(1, unitCow, 5, 5, testHumanPlayer)
 		placeUnit(t, bState, cow)
-		bState.Board.Tiles[5][5].IsBurning = true
+		bState.Board.tiles[5][5].isBurning = true
 
 		cow.actOnIdle(bState)
 		assertState(t, cow, stateIdle, cmdUIdle)
@@ -654,7 +654,7 @@ func TestUnit_actOnIdle(t *testing.T) {
 		placeUnit(t, bState, u)
 		u.State = stateMoving
 		u.Command = cmdUMove
-		bState.Board.Tiles[5][5].IsBurning = true
+		bState.Board.tiles[5][5].isBurning = true
 
 		u.actOnIdle(bState)
 		assertState(t, u, stateMoving, cmdUMove)
@@ -664,7 +664,7 @@ func TestUnit_actOnIdle(t *testing.T) {
 		bState := newTestBattleState()
 		u := newTestUnit(1, unitArcher, 5, 5, testHumanPlayer)
 		placeUnit(t, bState, u)
-		bState.Board.Tiles[5][5].IsBurning = true
+		bState.Board.tiles[5][5].isBurning = true
 
 		u.actOnIdle(bState)
 		assertState(t, u, stateMoving, cmdUMove)

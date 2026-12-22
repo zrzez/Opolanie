@@ -34,11 +34,11 @@ func newTestBoard() *boardData {
 
 	for x := range boardMaxX {
 		for y := range boardMaxY {
-			t := &board.Tiles[x][y]
-			t.X = x
-			t.Y = y
-			t.IsWalkable = true
-			t.MovementCost = 1
+			t := &board.tiles[x][y]
+			t.x = x
+			t.y = y
+			t.isWalkable = true
+			t.movementCost = 1
 		}
 	}
 
@@ -89,7 +89,7 @@ func placeUnit(tb testing.TB, bState *battleState, u *unit) {
 	tb.Helper()
 
 	bState.Units = append(bState.Units, u)
-	bState.Board.Tiles[u.X][u.Y].Unit = u
+	bState.Board.tiles[u.X][u.Y].unit = u
 }
 
 // buildingFootprint wylicza listę kafelków zajmowanych przez budynek danego typu
@@ -134,9 +134,9 @@ func placeBuilding(tb testing.TB, bState *battleState, bld *building) {
 	bState.Buildings = append(bState.Buildings, bld)
 
 	for _, p := range bld.OccupiedTiles {
-		t := &bState.Board.Tiles[p.X][p.Y]
-		t.Building = bld
-		t.IsWalkable = false
+		t := &bState.Board.tiles[p.X][p.Y]
+		t.building = bld
+		t.isWalkable = false
 	}
 }
 
@@ -172,12 +172,12 @@ func tileTargetRef(x, y uint8) targetReference {
 // Parametr dry określa, czy drzewo ma teksturę suchego (ścięcie przez topornika), czy zielonego.
 func makeStandingTree(t *tile, dry bool) {
 	t.treeState = treeStraight
-	t.IsWalkable = false
+	t.isWalkable = false
 
 	if dry {
-		t.TextureID = spriteDryTreeStump00
+		t.textureID = spriteDryTreeStump00
 	} else {
-		t.TextureID = spriteDryTreeStump00 + 1
+		t.textureID = spriteDryTreeStump00 + 1
 	}
 }
 

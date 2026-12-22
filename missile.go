@@ -119,22 +119,22 @@ func (p *projectile) hit(bState *battleState) {
 		return
 	}
 
-	targetedTile := &bState.Board.Tiles[p.TargetX][p.TargetY]
+	targetedTile := &bState.Board.tiles[p.TargetX][p.TargetY]
 
 	// @reminder: if-else zapobiega „przeciekaniu” pocisków przez jednostki w budynki, np. krowa w oborze.
 	// Bez tego zaatakowanie dojonej spowodowałoby zaatakowanie i krowy i obory.
 	// 1. Trafienie jednostki
-	if targetedTile.Unit != nil && targetedTile.Unit.Exists {
-		hitUnit := targetedTile.Unit
+	if targetedTile.unit.isAlive() {
+		hitUnit := targetedTile.unit
 
 		isEnemy := hitUnit.Owner != p.Owner
 
 		if isEnemy || p.AllowFriendlyFire {
 			hitUnit.takeDamage(p.Damage)
 		}
-	} else if targetedTile.Building != nil && targetedTile.Building.Exists {
+	} else if targetedTile.building.isAlive() {
 		// 2. Trafienie budynku
-		hitBuilding := targetedTile.Building
+		hitBuilding := targetedTile.building
 
 		isEnemy := hitBuilding.Owner != p.Owner
 		if isEnemy || p.AllowFriendlyFire {
@@ -311,12 +311,12 @@ func (p *projectile) priestFireball(affectedTile *tile, bState *battleState) {
 	affectedTile.setOnFire(bigBurn, bState)
 
 	if splash1X >= 0 && splash1X < int16(boardMaxX) && splash1Y >= 0 && splash1Y < int16(boardMaxY) {
-		splash1 = &bState.Board.Tiles[splash1X][splash1Y]
+		splash1 = &bState.Board.tiles[splash1X][splash1Y]
 		splash1.setOnFire(midBurn, bState)
 	}
 
 	if splash2X >= 0 && splash2X < int16(boardMaxX) && splash2Y >= 0 && splash2Y < int16(boardMaxY) {
-		splash2 = &bState.Board.Tiles[splash2X][splash2Y]
+		splash2 = &bState.Board.tiles[splash2X][splash2Y]
 		splash2.setOnFire(minBurn, bState)
 	}
 }

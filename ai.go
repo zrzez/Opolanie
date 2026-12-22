@@ -351,7 +351,7 @@ func findNearestEnemyExtended(seeker *unit, bState *battleState) (*unit, *buildi
 		if u == nil || !u.Exists || u.Owner == seeker.Owner {
 			continue
 		}
-		distance := float64(seeker.calculateDistanceToTarget(&combatTarget{Unit: u}))
+		distance := float64(seeker.calculateDistanceToTarget(&combatTarget{unit: u}))
 
 		if distance > float64(seeker.SightRange) || distance == float64(math.MaxInt32) {
 			continue
@@ -477,11 +477,11 @@ func findGrass(xp, yp uint8, xe, ye *uint8, bState *battleState) {
 					continue
 				}
 
-				tile := &bState.Board.Tiles[i][j]
+				tile := &bState.Board.tiles[i][j]
 				if (i == xp-k || i == xp+k || j == yp-k || j == yp+k) &&
 					// @todo: @reminder: ogarnij, czy dobry SPRITE_GRASS dodałeś
-					tile.TextureID < spriteGrassEnd &&
-					tile.Unit == nil && tile.Building == nil {
+					tile.textureID < spriteGrassEnd &&
+					tile.unit == nil && tile.building == nil {
 					*xe = i
 					*ye = j
 					return

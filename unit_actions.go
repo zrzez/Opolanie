@@ -104,7 +104,7 @@ func (u *unit) performRangedAttack(target *combatTarget, damage uint16, hPID, ai
 	// Za stworzenie jakiegokolwiek pocisku jest przyznawane doświadczenie.
 	// Muszę dodać logikę rozdziało pomięcy celem jednostką a celem budynkiem.
 	// u.gainExperience tutaj!
-	handleGainExperience(u, target.Unit, hPID, aiPID)
+	handleGainExperience(u, target.unit, hPID, aiPID)
 
 	return proj
 }
@@ -112,14 +112,14 @@ func (u *unit) performRangedAttack(target *combatTarget, damage uint16, hPID, ai
 // @reminder: zdobywanie doświadczenia jest niezależne od wyniku ataku. Wykonał atak→gainExperience().
 func (u *unit) performMeleeAttack(target *combatTarget, damage uint16, hPID, aiPID PlayerID, bState *battleState) {
 	switch {
-	case target.Unit != nil && target.Unit.Exists:
-		target.Unit.takeDamage(damage)
-		handleGainExperience(u, target.Unit, hPID, aiPID)
-	case target.Building != nil && target.Building.Exists:
-		target.Building.takeDamage(damage)
+	case target.unit.isAlive():
+		target.unit.takeDamage(damage)
+		handleGainExperience(u, target.unit, hPID, aiPID)
+	case target.building.isAlive():
+		target.building.takeDamage(damage)
 		handleGainExperience(u, nil, hPID, aiPID)
-	case target.Tile.isTree():
-		target.Tile.accumulateTreeCuts(bState)
+	case target.tile.isTree():
+		target.tile.accumulateTreeCuts(bState)
 	default:
 		// @reminder: jak coś to można dodać logi tutaj
 	}
@@ -202,11 +202,19 @@ func (u *unit) castMagicShield() {
 	}
 }
 
-// @reminder: być może będzie to źródło błędów „w tym samym czasie X rzuci
-// to ten sam bufor jest nadpisywany”.
+// magicShowerProjsBuffer jest buforem wielokrotnego użytku wyłącznie na potrzeby
+// jednego wywołania u.magicShower().
+//
+// Działania jednostek wykonują się ciągiem (w najsampierw A, potem B), a zawartość zwracanego wycinka jest
+// natychmiast kopiowana do bState.Projectiles za pomocą append().
+// Dlatego inna jednostka (B) rzucająca czar w tej samej klatce, co jednostka (A)
+// nie nadpisuje wskaźników wykorzystywanych przez (A)
 var magicShowerProjsBuffer = make([]*projectile, 3)
 
 // Metoda odpowiedzialna za gromobicie i deszcz ognia.
+// @todo: target to zawsze trzy kafelki na planszy do tego jednostka już je posiada
+//         (patrz u.castMagicShower) więc nie powinienem przekazywać target w sygnaturze
+//         tylko odwołać się do u.Target.Position, czegoś co „u już wie”.
 func (u *unit) magicShower(target *point, bState *battleState) []*projectile {
 	// 0. Koszt czaru
 	if u.Mana < spellBufferMagicShower || !u.tryToDecreaseMana(spellCostMagicShower) {
@@ -255,12 +263,12 @@ func (u *unit) magicShower(target *point, bState *battleState) []*projectile {
 		}
 
 		// 4. Przyzanie doświadczenia za zaatakowanie
-		targetedTile := &bState.Board.Tiles[spawnX][target.Y]
+		targetedTile := &bState.Board.tiles[spawnX][target.Y]
 
 		switch {
-		case targetedTile.Unit != nil && targetedTile.Unit.Exists:
-			handleGainExperience(u, targetedTile.Unit, bState.HumanPlayerState.PlayerID, bState.AIEnemyState.PlayerID)
-		case targetedTile.Building != nil && targetedTile.Building.Exists:
+		case targetedTile.unit.isAlive():
+			handleGainExperience(u, targetedTile.unit, bState.HumanPlayerState.PlayerID, bState.AIEnemyState.PlayerID)
+		case targetedTile.building.isAlive():
 			handleGainExperience(u, nil, bState.HumanPlayerState.PlayerID, bState.AIEnemyState.PlayerID)
 		default:
 			// Nie przyznajemy nic doświadczenia za napaść na otoczenie
@@ -280,6 +288,9 @@ func (u *unit) castMagicShower(bState *battleState) {
 		return
 	}
 
+	// Czarodziejski deszcz pada na trzy wybrane kafelki na planszy.
+	// Celem jest wybrana przez gracza pozycja a nie budynki lub jednostki.
+	// @reminer: powinienem to usunąć, bo u.magicShower „samo wie”, co jest celem.
 	target := &u.Target.Position
 	newProjs := u.magicShower(target, bState)
 
@@ -295,8 +306,11 @@ func (u *unit) castMagicShower(bState *battleState) {
 	}
 }
 
-// @reminder: napisane na czuja, pewnie nie działa.
-// @todo: ogarnij
+// @reminder: Metoda castMagicSight jest obecnie zapchajdziurą. Nie została nigdy sprawdzona.
+//             Nie było żadnych prób. Najprawdopodobniej zawiera błędy, ale będę
+//             dopiero nad tym pracować (patrz @todo). Zawarty w niej kod służy
+//             jedynie li uchwyceniu zamiaru oraz opisu, co czar ma docelowo robić.
+// @todo: ogarnij tę metodę.
 // @reminder: przechodzenie w idle powinno być inaczej załatwione.
 func (u *unit) castMagicSight(board *boardData) {
 	if u.Mana >= spellCostMagicSight {
@@ -308,7 +322,7 @@ func (u *unit) castMagicSight(board *boardData) {
 				if i <= boardMaxX && j <= boardMaxY {
 					// @todo: czemu 18?!
 					if math.Abs(float64(u.X-i))+math.Abs(float64(u.Y-j)) < 18 {
-						board.Tiles[i][j].Visibility = visibilityVisible
+						board.tiles[i][j].visibility = visibilityVisible
 					}
 				}
 			}

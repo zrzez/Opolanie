@@ -304,7 +304,7 @@ func TestUnit_canDamageTree(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tl := &tile{IsBurning: tt.burning}
+			tl := &tile{isBurning: tt.burning}
 			if tt.standing {
 				makeStandingTree(tl, tt.dry)
 			}
@@ -398,9 +398,9 @@ func TestUnit_faceTarget(t *testing.T) {
 		target *combatTarget
 		want   uint8
 	}{
-		{"unit to the south-east", &combatTarget{Unit: &unit{X: 7, Y: 7}}, directionDownRight},
-		{"tile to the north", &combatTarget{Tile: &tile{X: 5, Y: 1}}, directionUp},
-		{"building closest tile", &combatTarget{Building: bld}, directionDownRight},
+		{"unit to the south-east", &combatTarget{unit: &unit{X: 7, Y: 7}}, directionDownRight},
+		{"tile to the north", &combatTarget{tile: &tile{x: 5, y: 1}}, directionUp},
+		{"building closest tile", &combatTarget{building: bld}, directionDownRight},
 	}
 
 	for _, tt := range tests {
@@ -425,7 +425,7 @@ func TestUnit_faceTarget(t *testing.T) {
 
 	t.Run("same tile keeps facing", func(t *testing.T) {
 		u := &unit{X: 5, Y: 5}
-		u.faceTarget(&combatTarget{Unit: &unit{X: 5, Y: 5}})
+		u.faceTarget(&combatTarget{unit: &unit{X: 5, Y: 5}})
 
 		if _, ok := u.rememberedDirection(); ok {
 			t.Error("direction should stay unset when target shares the tile")

@@ -14,17 +14,17 @@ func updateActionButtons(bState *battleState) {
 	// jeżeli nie, to nie ma nic do pokazania
 	selected := bState.CurrentSelection
 
-	if selected.OwnerID != bState.PlayerID {
+	if selected.ownerID != bState.PlayerID {
 		return
 	}
 
 	// 3. Przekazujemy dobór logiki do odpowiednich pomocników
 	// nic nie jest zaznaczone
-	if selected.Selection.Kind == targetNone {
+	if selected.selection.Kind == targetNone {
 		return
 	}
 
-	selectedObject, err := bState.resolveTarget(selected.Selection)
+	selectedObject, err := bState.resolveTarget(selected.selection)
 	if err != nil {
 		// coś poszło nie tak z zaznaczonym obiektem w międzyczasie
 		bState.CurrentSelection = selectionState{}
@@ -32,10 +32,10 @@ func updateActionButtons(bState *battleState) {
 		return
 	}
 
-	if selectedObject.Unit != nil {
-		fillUnitActions(bState, selectedObject.Unit.ID)
-	} else if selectedObject.Building != nil {
-		fillBuildingActions(bState, selectedObject.Building.ID)
+	if selectedObject.unit != nil {
+		fillUnitActions(bState, selectedObject.unit.ID)
+	} else if selectedObject.building != nil {
+		fillBuildingActions(bState, selectedObject.building.ID)
 	}
 }
 

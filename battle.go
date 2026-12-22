@@ -73,14 +73,14 @@ func checkEndConditions(bState *battleState) {
 			bState.BattleOutcome = outcomeVictory
 			// @todo: wróć do poprawienia tego warunku
 			log.Println("WARUNEK ZAKOŃCZENIA: Zniszczono wszystkich wrogów. Zwycięstwo!")
-			bState.CurrentMessage.Text = "Zwycięstwo!"
-			bState.CurrentMessage.Duration = 120
+			bState.CurrentMessage.text = "Zwycięstwo!"
+			bState.CurrentMessage.duration = 120
 		} else if !playerStillAlive {
 			// @todo: wróć do poprawienia tego warunku
 			bState.BattleOutcome = outcomeDefeat
 			log.Println("WARUNEK ZAKOŃCZENIA: Gracz przegrał (brak jednostek/głównego budynku). Porażka!")
-			bState.CurrentMessage.Text = "Porażka!"
-			bState.CurrentMessage.Duration = 120
+			bState.CurrentMessage.text = "Porażka!"
+			bState.CurrentMessage.duration = 120
 		}
 
 		return
@@ -92,13 +92,13 @@ func checkEndConditions(bState *battleState) {
 
 		// @todo: czemu to do cholery jest 0,0?
 		if rx != 0 || ry != 0 {
-			t := &bState.Board.Tiles[rx][ry]
+			t := &bState.Board.tiles[rx][ry]
 
 			// Sprawdzamy widoczność i obecność jednostki bezpośrednio
-			if t.Visibility != visibilityUnexplored { // Dawne PlcFogOfWar != 0
+			if t.visibility != visibilityUnexplored { // Dawne PlcFogOfWar != 0
 				// Jeśli na polu nie ma jednostki (nil) lub jednostka nie należy do AI (czyli zginęła/została przejęta?)
 				// w oryginale sprawdzano czy ID==0 lub Owner!=AI
-				if t.Unit == nil || t.Unit.Owner != bState.AIPlayerID {
+				if t.unit == nil || t.unit.Owner != bState.AIPlayerID {
 					targetKilled = true
 				}
 			}
@@ -141,24 +141,24 @@ func checkEndConditions(bState *battleState) {
 			// @todo: wróć do poprawienia tego warunku
 			log.Println("WARUNEK ZAKOŃCZENIA: Cel uratowany. Zwycięstwo!")
 
-			bState.CurrentMessage.Text = "Uratowano!"
-			bState.CurrentMessage.Duration = 120
+			bState.CurrentMessage.text = "Uratowano!"
+			bState.CurrentMessage.duration = 120
 		} else if targetKilled {
 			bState.BattleOutcome = outcomeDefeat
 
 			// @todo: wróć do poprawienia tego warunku
 			log.Println("WARUNEK ZAKOŃCZENIA: Cel ratunkowy został zabity. Porażka!")
 
-			bState.CurrentMessage.Text = "Cel zabity!"
-			bState.CurrentMessage.Duration = 120
+			bState.CurrentMessage.text = "Cel zabity!"
+			bState.CurrentMessage.duration = 120
 		} else if !playerStillAlive {
 			bState.BattleOutcome = outcomeDefeat
 
 			// @todo: wróć do poprawienia tego warunku
 			log.Println("WARUNEK ZAKOŃCZENIA: Gracz przegrał. Porażka!")
 
-			bState.CurrentMessage.Text = "Porażka!"
-			bState.CurrentMessage.Duration = 120
+			bState.CurrentMessage.text = "Porażka!"
+			bState.CurrentMessage.duration = 120
 		}
 
 		return
@@ -196,16 +196,16 @@ func checkEndConditions(bState *battleState) {
 			log.Println("WARUNEK ZAKOŃCZENIA: Cel zabity. Zwycięstwo!")
 
 			// @todo: wróć do poprawienia tego warunku
-			bState.CurrentMessage.Text = "Cel zabity!"
-			bState.CurrentMessage.Duration = 120
+			bState.CurrentMessage.text = "Cel zabity!"
+			bState.CurrentMessage.duration = 120
 		} else if !playerStillAlive {
 			bState.BattleOutcome = outcomeDefeat
 
 			// @todo: wróć do poprawienia tego warunku
 			log.Println("WARUNEK ZAKOŃCZENIA: Gracz przegrał. Porażka!")
 
-			bState.CurrentMessage.Text = "Porażka!"
-			bState.CurrentMessage.Duration = 120
+			bState.CurrentMessage.text = "Porażka!"
+			bState.CurrentMessage.duration = 120
 		}
 
 		return
@@ -261,16 +261,16 @@ func checkEndConditions(bState *battleState) {
 			// @todo: usuń po zweryfikowaniu, czy działa poprawnie
 			log.Println("WARUNEK ZAKOŃCZENIA: Wymagana liczba budynków zbudowana. Zwycięstwo!")
 
-			bState.CurrentMessage.Text = "Zbudowano!"
-			bState.CurrentMessage.Duration = 30
+			bState.CurrentMessage.text = "Zbudowano!"
+			bState.CurrentMessage.duration = 30
 		} else if !playerStillAlive {
 			bState.BattleOutcome = outcomeDefeat
 
 			// @todo: usuń po zweryfikowaniu, czy działa poprawnie
 			log.Println("WARUNEK ZAKOŃCZENIA: Gracz przegrał. Porażka!")
 
-			bState.CurrentMessage.Text = "Porażka!"
-			bState.CurrentMessage.Duration = 30
+			bState.CurrentMessage.text = "Porażka!"
+			bState.CurrentMessage.duration = 30
 		}
 
 		return
@@ -363,10 +363,10 @@ func updatePerFrameLogic(bState *battleState) {
 
 // Nie pamiętam po co to w ogóle jest potrzebne.
 func updateMessageTimer(bState *battleState) {
-	if bState.CurrentMessage.Duration > 0 {
-		bState.CurrentMessage.Duration--
-		if bState.CurrentMessage.Duration == 0 {
-			bState.CurrentMessage.Text = ""
+	if bState.CurrentMessage.duration > 0 {
+		bState.CurrentMessage.duration--
+		if bState.CurrentMessage.duration == 0 {
+			bState.CurrentMessage.text = ""
 		}
 	}
 }
@@ -388,7 +388,7 @@ func updateBurningTilesList(bState *battleState) {
 	var burningTiles []*tile
 
 	for _, currentTile := range bState.BurningTilesList {
-		if currentTile.IsBurning || currentTile.hasAsh {
+		if currentTile.isBurning || currentTile.hasAsh {
 			burningTiles = append(burningTiles, currentTile)
 		}
 	}
@@ -413,7 +413,7 @@ func updateGhostList(bState *battleState) {
 	var ghostList []*tile
 
 	for _, ghostTile := range bState.GhostsList {
-		if ghostTile.GhostEffect {
+		if ghostTile.ghostEffect {
 			ghostList = append(ghostList, ghostTile)
 		}
 	}
@@ -525,9 +525,9 @@ func (bState *battleState) updateUnits() {
 			currentUnit.Exists = false
 			bState.decreasePopulation(currentUnit.Owner)
 
-			occupiedTile := &bState.Board.Tiles[currentUnit.X][currentUnit.Y]
-			if occupiedTile.Unit == currentUnit {
-				occupiedTile.Unit = nil
+			occupiedTile := &bState.Board.tiles[currentUnit.X][currentUnit.Y]
+			if occupiedTile.unit == currentUnit {
+				occupiedTile.unit = nil
 			}
 
 			bState.createCorpses(currentUnit)
@@ -638,14 +638,14 @@ func (bState *battleState) processBuildingConstruction(bld *building) {
 
 		// @todo przecież mam getPlayerState, a samo bState.PlayerID wydaje się byc do wywalenia!
 		if bld.Owner == bState.PlayerID {
-			bState.CurrentMessage.Text = fmt.Sprintf("Ukończono budowę: %s", buildingDefs[bld.Type].Name)
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = fmt.Sprintf("Ukończono budowę: %s", buildingDefs[bld.Type].Name)
+			bState.CurrentMessage.duration = 60
 		}
 
 		if bld.Type == buildingBridge {
 			bld.Exists = false
 			// Wywalamy wskaźnik w kafelku do mostu, bo będzie usunięty z gry
-			bState.Board.Tiles[bld.OccupiedTiles[0].X][bld.OccupiedTiles[0].Y].Building = nil
+			bState.Board.tiles[bld.OccupiedTiles[0].X][bld.OccupiedTiles[0].Y].building = nil
 			// bState.Board.applyFinishedGraphics ustawiło dla mostu przechodniość więc tutaj
 		}
 
@@ -683,7 +683,7 @@ func (bState *battleState) resolveBuildingDestruction(bld *building) {
 		bState.Board.handlePalisadeDestruction(bld)
 	case buildingBridge:
 		bld.Exists = false
-		bState.Board.Tiles[bld.OccupiedTiles[0].X][bld.OccupiedTiles[0].Y].TextureID = spriteWaterMiddle
+		bState.Board.tiles[bld.OccupiedTiles[0].X][bld.OccupiedTiles[0].Y].textureID = spriteWaterMiddle
 		processMapTiles(bState)
 	default:
 		bState.handleBuildingDestruction(bld)
@@ -758,10 +758,11 @@ func handleLevelEvents(bState *battleState) {
 	if bState.CampaignData.TransformationSiteX != 0 || bState.CampaignData.TransformationSiteY != 0 {
 		tx, ty := bState.CampaignData.TransformationSiteX, bState.CampaignData.TransformationSiteY
 
-		currentTile := &bState.Board.Tiles[tx][ty]
+		currentTile := &bState.Board.tiles[tx][ty]
 
-		if currentTile.TextureID == spriteEffectTransform00 && currentTile.Unit != nil {
-			currentUnit := currentTile.Unit // Bezpośredni wskaźnik!
+		// @reminer: tutaj chyba można użyć unit.isAlive() dla uproszczenia ifoludka - 22.12.2026
+		if currentTile.textureID == spriteEffectTransform00 && currentTile.unit != nil {
+			currentUnit := currentTile.unit // Bezpośredni wskaźnik!
 			if currentUnit.Exists && currentUnit.Owner == bState.PlayerID {
 				// @todo: Ten warunek kompletnie nie ma sensu! Każdy kto wejdzie w
 				// miejsce przemiany zamienia się w niedźwiedzia, a nie tylko AXEMAN LVL50
@@ -801,12 +802,12 @@ func handleLevelEvents(bState *battleState) {
 		bState.CampaignData.RescueTargetX != 0 && bState.CampaignData.RescueTargetY != 0 {
 
 		rx, ry := bState.CampaignData.RescueTargetX, bState.CampaignData.RescueTargetY
-		rescueTile := &bState.Board.Tiles[rx][ry]
+		rescueTile := &bState.Board.tiles[rx][ry]
 
 		// ZMIANA: Visibility i unit pointer
-		if rescueTile.Visibility != visibilityUnexplored {
-			if rescueTile.Unit != nil {
-				rescuedUnit := rescueTile.Unit
+		if rescueTile.visibility != visibilityUnexplored {
+			if rescueTile.unit != nil {
+				rescuedUnit := rescueTile.unit
 				if rescuedUnit.Exists &&
 					rescuedUnit.Owner == bState.PlayerID &&
 					rescuedUnit.Type == unitType(bState.CampaignData.TargetType) {

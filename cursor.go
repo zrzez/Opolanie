@@ -35,19 +35,19 @@ func determineCursorState(bState *battleState, mousePos rl.Vector2, viewW, total
 		return spriteCursorStop
 	}
 
-	tileUnderCursor := &bState.Board.Tiles[tileX][tileY]
+	tileUnderCursor := &bState.Board.tiles[tileX][tileY]
 	targetOwner := -1
 
 	var targetedBuilding *building // Potrzebujemy wiedzieć, czy to budynek
 
-	if tileUnderCursor.Unit != nil && tileUnderCursor.Unit.Exists {
-		targetOwner = int(tileUnderCursor.Unit.Owner)
-	} else if tileUnderCursor.Building != nil && tileUnderCursor.Building.Exists {
-		targetOwner = int(tileUnderCursor.Building.Owner)
-		targetedBuilding = tileUnderCursor.Building
+	if tileUnderCursor.unit.isAlive() {
+		targetOwner = int(tileUnderCursor.unit.Owner)
+	} else if tileUnderCursor.building.isAlive() {
+		targetOwner = int(tileUnderCursor.building.Owner)
+		targetedBuilding = tileUnderCursor.building
 	}
 
-	hasSelection := bState.CurrentSelection.Selection.Kind == targetUnit && bState.CurrentSelection.OwnerID == bState.PlayerID
+	hasSelection := bState.CurrentSelection.selection.Kind == targetUnit && bState.CurrentSelection.ownerID == bState.PlayerID
 
 	// @todo: przemyśl nazwy poniższych funkcji, bo są bardzo mylące.
 	if hasSelection {
@@ -103,10 +103,10 @@ func cursorForSelection(bState *battleState, tileUnderCursor *tile, targetOwner 
 	}
 
 	// Podpowiedź naprawy
-	selectedUnit, ok := bState.getUnitByID(unitID(bState.CurrentSelection.Selection.ID))
+	selectedUnit, ok := bState.getUnitByID(unitID(bState.CurrentSelection.selection.ID))
 	isAxeman := ok && selectedUnit.Type == unitAxeman
 
-	if isAxeman && targetBuilding != nil && targetBuilding.Exists {
+	if isAxeman && targetBuilding.isAlive() {
 		isMyBuilding := targetOwner == int(bState.PlayerID)
 		isBridge := targetBuilding.Type == buildingBridge
 
@@ -136,14 +136,14 @@ func cursorForSelection(bState *battleState, tileUnderCursor *tile, targetOwner 
 		}
 
 		if selectedUnit.Type == unitMage {
-			if tileUnderCursor.Unit != nil && tileUnderCursor.Unit.Exists {
+			if tileUnderCursor.unit.isAlive() {
 				return spriteCursorCrossRed
 			}
 
 			return spriteCursorStop
 		}
 
-		isSelfAttack := tileUnderCursor.Unit != nil && tileUnderCursor.Unit.IsSelected
+		isSelfAttack := tileUnderCursor.unit != nil && tileUnderCursor.unit.IsSelected
 
 		if isSelfAttack {
 			return spriteCursorStop
@@ -153,7 +153,7 @@ func cursorForSelection(bState *battleState, tileUnderCursor *tile, targetOwner 
 	}
 
 	// Drzewa
-	if ok && tileUnderCursor.isStandingTree() && !tileUnderCursor.IsBurning {
+	if ok && tileUnderCursor.isStandingTree() && !tileUnderCursor.isBurning {
 		if selectedUnit.canDamageTree(tileUnderCursor) {
 			return spriteCursorCrossRed
 		}
@@ -162,7 +162,7 @@ func cursorForSelection(bState *battleState, tileUnderCursor *tile, targetOwner 
 	}
 
 	// Puste pole
-	if !tileUnderCursor.IsWalkable {
+	if !tileUnderCursor.isWalkable {
 		return spriteCursorStop
 	}
 
@@ -186,25 +186,25 @@ func cursorForNoSelection(targetOwner int, playerID PlayerID) uint16 {
 
 // @todo: do przebudowy, bo sprawdzanie legalności w kursorach jest oderwane od legalności rozkazów.
 func cursorForEnemy(bState *battleState, tileUnderCursor *tile) uint16 {
-	selectedUnit, ok := bState.getUnitByID(unitID(bState.CurrentSelection.Selection.ID))
+	selectedUnit, ok := bState.getUnitByID(unitID(bState.CurrentSelection.selection.ID))
 	if !ok {
 		return spriteCursorStop
 	}
 
 	// 1. Pastuch może jedynie kraść wrogie krowy
 	if selectedUnit.Type == unitShepherd {
-		targetedUnit := tileUnderCursor.Unit
+		targetedUnit := tileUnderCursor.unit
 		if targetedUnit != nil && targetedUnit.Exists && targetedUnit.Type == unitCow {
 			return spriteCursorCrossRed
 		}
 		return spriteCursorStop
 	}
 
-	targetedBuilding := tileUnderCursor.Building
+	targetedBuilding := tileUnderCursor.building
 
-	if targetedBuilding != nil && targetedBuilding.Exists {
+	if targetedBuilding.isAlive() {
 		// 2. Mag nie może atakować żadnych budynków; ↓↓↓↓↓↓↓↓↓↓ dojone krowy może zaatakować
-		if selectedUnit.Type == unitMage && tileUnderCursor.Unit == nil {
+		if selectedUnit.Type == unitMage && tileUnderCursor.unit == nil {
 			return spriteCursorStop
 		}
 

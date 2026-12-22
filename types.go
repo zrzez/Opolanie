@@ -168,9 +168,9 @@ type corpse struct {
 
 // struktura do przedstawiania celu bojowego.
 type combatTarget struct {
-	Unit     *unit
-	Building *building
-	Tile     *tile
+	unit     *unit
+	building *building
+	tile     *tile
 }
 
 type economyAI struct {
@@ -306,28 +306,28 @@ const (
 
 // message opisuje wiadomości.
 type message struct {
-	Text      string // Treść wiadomości
-	Duration  int    // Licznik czasu wyświetlania wiadomości
-	SoundID   int    // Identyfikator dźwięku do otworzenia
-	PositionX int    // Współrzędna x wiadomości
-	PositionY int    // Współrzędna y wiadomości
+	text      string // Treść wiadomości
+	duration  int    // Licznik czasu wyświetlania wiadomości
+	soundID   int    // Identyfikator dźwięku do otworzenia
+	positionX int    // Współrzędna x wiadomości
+	positionY int    // Współrzędna y wiadomości
 }
 
 // Opisuje bieżący przedmiot zaznaczenia.
 type selectionState struct {
-	OwnerID   PlayerID // Identyfikator zaznaczonego przedmiotu (colorRed, colorYellow itd.)
-	Selection targetReference
+	ownerID   PlayerID // Identyfikator zaznaczonego przedmiotu (colorRed, colorYellow itd.)
+	selection targetReference
 }
 
 // controlGroupUnit określa jednostkę w zarządzanym zespole - 02.01.2026 ciekawe co miałem na myśli pisząc to.
 // @todo: czy to powód przekazywania rozkazu tylko jednej jednostce w całej drużynie?
 type controlGroupUnit struct {
-	UnitID unitID // Identyfikator jednostki
+	unitID unitID // Identyfikator jednostki
 }
 
 // controlGroup określa zarządzany zespół (przypisany do cyfr od 1 do 0?)
 type controlGroup struct {
-	Units []controlGroupUnit
+	units []controlGroupUnit
 }
 
 // visibilityState określa stan mgły wojny dla danego kafelka.
@@ -342,26 +342,26 @@ const (
 // przechowuje kompletną wiedzę o polu (x,y).
 type tile struct {
 	// --- ZAWARTOŚĆ ---
-	Unit         *unit
-	Building     *building
-	MovementCost float64 // drożność kafelka. Dla A*.
+	unit         *unit
+	building     *building
+	movementCost float64 // drożność kafelka. Dla A*.
 	// --- MGŁA WOJNY ---
-	Visibility      visibilityState
-	AshIntensity    float32
-	CurrentAshAlpha float32
-	TextureID       uint16 // ID grafiki np. trawa, droga
-	BurnElapsed     uint16
-	BurnOverlayID   uint16
-	AshAge          uint16
-	GhostDamage     uint16
-	X, Y            uint8 // współrznędne kafelka
+	visibility      visibilityState
+	ashIntensity    float32
+	currentAshAlpha float32
+	textureID       uint16 // ID grafiki np. trawa, droga
+	burnElapsed     uint16
+	burnOverlayID   uint16
+	ashAge          uint16
+	ghostDamage     uint16
+	x, y            uint8 // współrznędne kafelka
 	// Trawa
-	IsGrazed        bool
-	GrazedCounter   uint8
-	GrazedOverlayID uint8
+	isGrazed        bool
+	grazedCounter   uint8
+	grazedOverlayID uint8
 	// Płomień
-	IsBurning bool
-	IsBurnt   bool
+	isBurning bool
+	isBurnt   bool
 	// Ścinanie drzew
 	// @reminder: być może będzie trzeba przerobić treeCuts z liczby uderzeń na sumę obrażeń.
 	treeCuts uint8 // Ile uderzeń drwala do ścięcia drzewa.
@@ -383,16 +383,16 @@ type tile struct {
 	treeState treeState
 	// Popiół
 	hasAsh          bool
-	AshProcessState uint8
+	ashProcessState uint8
 	// duszenie przez pocisk unitMage
-	GhostEffect        bool  // do rysowania efektu ducha po trafieniu
-	GhostEffectCounter uint8 // do odliczania czasu od pojawienia się efektu`
+	ghostEffect        bool  // do rysowania efektu ducha po trafieniu
+	ghostEffectCounter uint8 // do odliczania czasu od pojawienia się efektu`
 	// --- WŁAŚCIWOŚCI FIZYCZNE ---
-	IsWalkable bool // przechodniość kafelka
+	isWalkable bool // przechodniość kafelka
 }
 
 type boardData struct {
-	Tiles [boardMaxX][boardMaxY]tile
+	tiles [boardMaxX][boardMaxY]tile
 }
 
 type dragContext struct {

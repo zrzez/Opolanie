@@ -6,6 +6,12 @@ import (
 
 // constructions.go
 
+// @todo: muszę znaleść bld != nil && bld.Exists i zastąpić tym wywołaniem.
+// liveBuilding zwraca informację, czy budynek został zniszczony. False jeżeli !Exists lub nil
+func (bld *building) isAlive() bool {
+	return bld != nil && bld.Exists
+}
+
 func (bld *building) repair(amount uint16) bool {
 	if !bld.Exists || bld.HP >= bld.MaxHP {
 		return false
@@ -132,7 +138,7 @@ func (bld *building) takeDamage(damage uint16) {
 }
 
 func (bld *building) isRepairable(playerID PlayerID) bool {
-	if bld == nil || !bld.Exists || bld.HP >= bld.MaxHP {
+	if !bld.isAlive() || bld.HP >= bld.MaxHP {
 		return false
 	}
 

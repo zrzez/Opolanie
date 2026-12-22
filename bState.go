@@ -69,8 +69,8 @@ func (bState *battleState) placeConstructionSite(bldType buildingType, tileX, ti
 	}
 
 	// 4. Informacja dla gracza
-	bState.CurrentMessage.Text = fmt.Sprintf("Wznoszenie: %s", stats.Name)
-	bState.CurrentMessage.Duration = 60
+	bState.CurrentMessage.text = fmt.Sprintf("Wznoszenie: %s", stats.Name)
+	bState.CurrentMessage.duration = 60
 
 	return newBld
 }
@@ -312,7 +312,7 @@ func (bState *battleState) createUnit(unitType unitType, coords point, bld *buil
 	newUnit.Owner = bld.Owner
 	newUnit.BelongsTo = bld
 
-	bState.Board.Tiles[newUnit.X][newUnit.Y].Unit = newUnit
+	bState.Board.tiles[newUnit.X][newUnit.Y].unit = newUnit
 	bState.Units = append(bState.Units, newUnit)
 
 	bld.registerUnit(newUnit.ID)
@@ -373,22 +373,22 @@ func (bState *battleState) resolveTarget(reference targetReference) (*combatTarg
 			return nil, fmt.Errorf("jednotka %d do zaatakowania nie istnieje", reference.ID)
 		}
 
-		return &combatTarget{Unit: targetedUnit}, nil
+		return &combatTarget{unit: targetedUnit}, nil
 	case targetBuilding:
 		targetedBld, ok := bState.getBuildingByID(buildingID(reference.ID))
 		if !ok || !targetedBld.Exists {
 			return nil, fmt.Errorf("budynek %d do zaatakowania nie istnieje", reference.ID)
 		}
 
-		return &combatTarget{Building: targetedBld}, nil
+		return &combatTarget{building: targetedBld}, nil
 	case targetTile:
 		if reference.Position.X >= boardMaxX || reference.Position.Y >= boardMaxY {
 			return nil, fmt.Errorf("pole poza planszą")
 		}
 
-		targetedTile := &bState.Board.Tiles[reference.Position.X][reference.Position.Y]
+		targetedTile := &bState.Board.tiles[reference.Position.X][reference.Position.Y]
 
-		return &combatTarget{Tile: targetedTile}, nil
+		return &combatTarget{tile: targetedTile}, nil
 	case targetNone:
 		return nil, fmt.Errorf("nieprawidłowy cel ataku (targetNone)")
 	default:

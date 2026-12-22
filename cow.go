@@ -79,10 +79,10 @@ func (u *unit) handleCowBehavior(pathfindingBudget int, bState *battleState) {
 func (u *unit) handleCowMoving(pathfindingBudget int, bState *battleState) {
 	// 1. Sprawdzamy, czy krowa jest na miejscu
 	if u.isAtTarget() {
-		currentTile := &bState.Board.Tiles[u.X][u.Y]
+		currentTile := &bState.Board.tiles[u.X][u.Y]
 
 		// A: Dotarliśmy na miejsce wypasania
-		if u.Command == cmdUGraze && isGrass(currentTile.TextureID) {
+		if u.Command == cmdUGraze && isGrass(currentTile.textureID) {
 			u.State = stateGrazing
 			u.setAnimationType()
 
@@ -133,8 +133,8 @@ func (u *unit) handleCowWaiting(bState *battleState) {
 	// Czekamy na zwolnienie się miejsca w publiczno-prywatnej oborze
 	if u.State == stateWaitingForMilking && u.BelongsTo != nil {
 		milkingSpot := u.BelongsTo.OccupiedTiles[2]
-		spotTile := &bState.Board.Tiles[milkingSpot.X][milkingSpot.Y]
-		isSpotFree := spotTile.Unit == nil || spotTile.Unit.ID == u.ID
+		spotTile := &bState.Board.tiles[milkingSpot.X][milkingSpot.Y]
+		isSpotFree := spotTile.unit == nil || spotTile.unit.ID == u.ID
 
 		if isSpotFree {
 			// Zwolniło się! Idziem!
@@ -245,7 +245,7 @@ func (u *unit) returnToBarnArea(bState *battleState) {
 	found := false
 
 	for _, coord := range coords {
-		if bState.Board.Tiles[coord.X][coord.Y].IsWalkable && bState.Board.Tiles[coord.X][coord.Y].Unit == nil {
+		if bState.Board.tiles[coord.X][coord.Y].isWalkable && bState.Board.tiles[coord.X][coord.Y].unit == nil {
 			tempPath := findPath(bState.Board, u, u.X, u.Y, coord.X, coord.Y, u.Path)
 			if tempPath != nil && len(tempPath) < minPathLen {
 				minPathLen = len(tempPath)
@@ -280,11 +280,11 @@ func (u *unit) idleCow() {
 var barnNeighboorBuffer [48]point
 
 func (u *unit) findBestMilkingApproach(bState *battleState) point {
-	milkingSpot := &bState.Board.Tiles[u.BelongsTo.OccupiedTiles[2].X][u.BelongsTo.OccupiedTiles[2].Y]
+	milkingSpot := &bState.Board.tiles[u.BelongsTo.OccupiedTiles[2].X][u.BelongsTo.OccupiedTiles[2].Y]
 
 	// W najsampierw sprawdzamy, czy da się pójść bezpośrednio w miejsce dojenia
-	if isWalkableUnit(bState.Board, milkingSpot.X, milkingSpot.Y, u) && milkingSpot.Unit == nil && !milkingSpot.IsBurning {
-		return point{X: milkingSpot.X, Y: milkingSpot.Y}
+	if isWalkableUnit(bState.Board, milkingSpot.x, milkingSpot.y, u) && milkingSpot.unit == nil && !milkingSpot.isBurning {
+		return point{X: milkingSpot.x, Y: milkingSpot.y}
 	}
 
 	// Jeżeli tutaj dotarliśmy to miejsce dojenia jest zajęte więc musimy przeszukać potencjane kafelki
@@ -306,8 +306,8 @@ func (u *unit) findBestMilkingApproach(bState *battleState) point {
 	//    mieszczą się w planszy
 	for _, offset := range offsets {
 		// Tworzymy potencjalne współrzędne sąsiada
-		electedTileX := int(milkingSpot.X) + offset[0]
-		electedTileY := int(milkingSpot.Y) + offset[1]
+		electedTileX := int(milkingSpot.x) + offset[0]
+		electedTileY := int(milkingSpot.y) + offset[1]
 
 		// czy mamy poprawny X
 		if electedTileX >= 0 && electedTileX < int(boardMaxX) &&
@@ -329,9 +329,9 @@ func (u *unit) findBestMilkingApproach(bState *battleState) point {
 
 	for index := range coordsIndex {
 		coord := barnNeighboorBuffer[index]
-		coordTile := &bState.Board.Tiles[coord.X][coord.Y]
+		coordTile := &bState.Board.tiles[coord.X][coord.Y]
 
-		if coordTile.IsWalkable && coordTile.Unit == nil && !coordTile.IsBurning {
+		if coordTile.isWalkable && coordTile.unit == nil && !coordTile.isBurning {
 			validCoords = append(validCoords, coord)
 		}
 	}
@@ -339,16 +339,16 @@ func (u *unit) findBestMilkingApproach(bState *battleState) point {
 	// Jeśli nic nie znaleźliśmy to idziemy w ciemno do dojarni.
 	// Może po drodze się zwolni
 	if len(validCoords) == 0 {
-		return point{X: milkingSpot.X, Y: milkingSpot.Y}
+		return point{X: milkingSpot.x, Y: milkingSpot.y}
 	}
 
 	// Szukamy kafelka dającego najmniejszą odelgłość
 	best := validCoords[0]
-	bestDistance := chebyshev(point{X: milkingSpot.X, Y: milkingSpot.Y}, best)
+	bestDistance := chebyshev(point{X: milkingSpot.x, Y: milkingSpot.y}, best)
 	ties := 1
 
 	for _, coord := range validCoords[1:] {
-		d := chebyshev(point{X: milkingSpot.X, Y: milkingSpot.Y}, coord)
+		d := chebyshev(point{X: milkingSpot.x, Y: milkingSpot.y}, coord)
 
 		if d < bestDistance {
 			best = coord
@@ -382,10 +382,10 @@ const (
 
 // Odpowiada za obsłużenie wszystkich przypadków przy wypasaniu krowy.
 func (u *unit) tryEatGrass(bState *battleState) bool {
-	currentTile := &bState.Board.Tiles[u.X][u.Y]
+	currentTile := &bState.Board.tiles[u.X][u.Y]
 
 	// Jeśli nie trawa, to wychodzimy
-	if !isGrass(currentTile.TextureID) {
+	if !isGrass(currentTile.textureID) {
 		return false
 	}
 
@@ -393,13 +393,13 @@ func (u *unit) tryEatGrass(bState *battleState) bool {
 
 	switch {
 	// Pełna trawa
-	case !currentTile.IsGrazed:
-		currentTile.IsGrazed = true
-		currentTile.GrazedOverlayID = uint8(spriteGrassGrazed)
+	case !currentTile.isGrazed:
+		currentTile.isGrazed = true
+		currentTile.grazedOverlayID = uint8(spriteGrassGrazed)
 		milkGain = milkGainHealthyGrass
 	// Nadgryziona trawa
-	case uint16(currentTile.GrazedOverlayID) == spriteGrassGrazed:
-		currentTile.GrazedOverlayID = uint8(spriteGrassStubbed)
+	case uint16(currentTile.grazedOverlayID) == spriteGrassGrazed:
+		currentTile.grazedOverlayID = uint8(spriteGrassStubbed)
 		milkGain = milkGainGrazedGrass
 	// Wyżarta w pełni lub coś innego czego nie przewidziałem
 	default:
@@ -569,7 +569,7 @@ func findReachableGrassBFS(u *unit, bState *battleState, maxCowSteps int8) categ
 				cowCheckedTiles[localX][localY] = true
 
 				// Sprawdzenie, czy można na nim stanąć
-				if !bState.Board.isValidWalkableTile(globalX, globalY) || bState.Board.Tiles[globalX][globalY].IsBurning {
+				if !bState.Board.isValidWalkableTile(globalX, globalY) || bState.Board.tiles[globalX][globalY].isBurning {
 					continue
 				}
 
@@ -577,9 +577,9 @@ func findReachableGrassBFS(u *unit, bState *battleState, maxCowSteps int8) categ
 				collectedTiles.fallback = append(collectedTiles.fallback, candidatePoint)
 
 				// Podział kafelka według soczystości trawy
-				electedTile := &bState.Board.Tiles[globalX][globalY]
-				if isGrass(electedTile.TextureID) {
-					if !electedTile.IsGrazed {
+				electedTile := &bState.Board.tiles[globalX][globalY]
+				if isGrass(electedTile.textureID) {
+					if !electedTile.isGrazed {
 						switch nextCowSteps {
 						case 1:
 							collectedTiles.full1 = append(collectedTiles.full1, candidatePoint)
@@ -588,7 +588,7 @@ func findReachableGrassBFS(u *unit, bState *battleState, maxCowSteps int8) categ
 						case 3:
 							collectedTiles.full3 = append(collectedTiles.full3, candidatePoint)
 						}
-					} else if uint16(electedTile.GrazedOverlayID) == spriteGrassGrazed {
+					} else if uint16(electedTile.grazedOverlayID) == spriteGrassGrazed {
 						switch nextCowSteps {
 						case 1:
 							collectedTiles.grazed1 = append(collectedTiles.grazed1, candidatePoint)

@@ -787,14 +787,14 @@ func makeGrassVariations(bState *battleState) {
 	for y := range boardMaxY {
 		y5 := y * 5
 		for x := range boardMaxX {
-			currentTile := &bState.Board.Tiles[x][y]
-			id := currentTile.TextureID
+			currentTile := &bState.Board.tiles[x][y]
+			id := currentTile.textureID
 
 			if id >= spriteGrassStart && id <= spriteGrassEnd {
 				hash := uint16((x + y5) & 0x0F)
 				finalID := spriteGrassStart + hash
 
-				currentTile.TextureID = finalID
+				currentTile.textureID = finalID
 			}
 		}
 	}

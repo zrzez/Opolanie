@@ -191,7 +191,7 @@ func (u *unit) handleWorkCommand(pathfindingBudget int, bState *battleState) {
 
 	// 2. Pobieramy cel
 	target, err := bState.resolveTarget(u.Target)
-	if err != nil || target.Building == nil {
+	if err != nil || target.building == nil {
 		u.setIdleWithReason("cel prac zniknał lub nie jest budynkiem")
 
 		return
@@ -223,16 +223,16 @@ func (u *unit) handleWorkCommand(pathfindingBudget int, bState *battleState) {
 
 	// 5. Wykon
 	if u.Command == cmdUBuild {
-		u.build(target.Building, amount)
+		u.build(target.building, amount)
 	} else {
-		u.repair(target.Building, amount)
+		u.repair(target.building, amount)
 	}
 
 	u.Delay = u.MaxDelay
 }
 
 func (u *unit) canAttackTargetFromCurrentPosition(bState *battleState) bool {
-	if bState.Board.Tiles[u.X][u.Y].IsBurning {
+	if bState.Board.tiles[u.X][u.Y].isBurning {
 		u.invalidatePathForRecalculation()
 
 		newApproach, err := u.calculateApproachTile(u.Target, bState)
@@ -252,7 +252,7 @@ func (u *unit) canAttackTargetFromCurrentPosition(bState *battleState) bool {
 	//   miejsce, na które zaraz spadnie. Bez tego ignorowałyby bezpieczne podejście.
 	// bez u.Command == cmdUAttack lub sprawdzenia czy cel jest drzewem psuje się rzucanie czarów.
 	if u.Type == unitAxeman && u.Target.Kind == targetTile && u.Command == cmdUAttack {
-		if u.X == target.Tile.X-1 && u.Y == target.Tile.Y {
+		if u.X == target.tile.x-1 && u.Y == target.tile.y {
 			return false
 		}
 	}
@@ -265,21 +265,21 @@ func (u *unit) canAttackTargetFromCurrentPosition(bState *battleState) bool {
 // @reminder: o ile kojarzę to tutaj korzystam ze złego sposobu obliczania odległości.
 //    Powinna być odległość Czebyszewa.
 func (u *unit) calculateDistanceToTarget(target *combatTarget) uint8 {
-	if target.Unit != nil {
+	if target.unit != nil {
 		return uint8(math.Max(
-			math.Abs(float64(int(u.X)-int(target.Unit.X))),
-			math.Abs(float64(int(u.Y)-int(target.Unit.Y))),
+			math.Abs(float64(int(u.X)-int(target.unit.X))),
+			math.Abs(float64(int(u.Y)-int(target.unit.Y))),
 		))
 	}
 
-	if target.Building != nil {
-		return getDistanceToUnit(target.Building.Type, target.Building.OccupiedTiles[0], u.X, u.Y)
+	if target.building != nil {
+		return getDistanceToUnit(target.building.Type, target.building.OccupiedTiles[0], u.X, u.Y)
 	}
 
 	// Atak na drzewo
 	return uint8(math.Max(
-		math.Abs(float64(int(u.X)-int(target.Tile.X))),
-		math.Abs(float64(int(u.Y)-int(target.Tile.Y))),
+		math.Abs(float64(int(u.X)-int(target.tile.x))),
+		math.Abs(float64(int(u.Y)-int(target.tile.y))),
 	))
 }
 
@@ -335,11 +335,11 @@ func (u *unit) findApproachTileForTarget(targetRef targetReference, bState *batt
 	var targetTree *point
 
 	switch {
-	case target.Building != nil && (target.Building.Exists || target.Building.Type == buildingBridge):
-		targetBld = target.Building
-	case target.Unit != nil && target.Unit.Exists:
-		targetU = target.Unit
-	case target.Tile != nil: //&& target.Tile.isTree():
+	case target.building != nil && (target.building.Exists || target.building.Type == buildingBridge):
+		targetBld = target.building
+	case target.unit.isAlive():
+		targetU = target.unit
+	case target.tile != nil: //&& target.Tile.isTree():
 		targetTree = &targetRef.Position
 	}
 
@@ -354,20 +354,20 @@ func (u *unit) findApproachTileForTarget(targetRef targetReference, bState *batt
 // Sprawdza, czy jednostka może zaatakować wybrany cel.
 func (u *unit) canAttack(target *combatTarget) bool {
 	switch {
-	case target.Tile != nil:
+	case target.tile != nil:
 		// Pole z drzewem, sprawdzamy, czy możemy je niszczyć
-		return target.Tile.isTree() && u.canDamageTree(target.Tile)
+		return target.tile.isTree() && u.canDamageTree(target.tile)
 
-	case target.Unit != nil:
+	case target.unit != nil:
 		// Nie możemy okaleczyć samego siebie
 		if u.Type == unitShepherd {
 			// Pastuj jest niegroźny
 			return false
 		}
 
-		return target.Unit.Exists && target.Unit.ID != u.ID
-	case target.Building != nil:
-		return canAttackBuilding(u.Type, target.Building)
+		return target.unit.Exists && target.unit.ID != u.ID
+	case target.building != nil:
+		return canAttackBuilding(u.Type, target.building)
 	default:
 		// Wydaje się, że cel nie istnieje
 		return false
@@ -390,28 +390,28 @@ func canAttackBuilding(attackerType unitType, targetBuilding *building) bool {
 }
 
 func (u *unit) validateAttackTarget(target *combatTarget) error {
-	isFriendly := (target.Unit != nil && target.Unit.Owner == u.Owner) ||
-		(target.Building != nil && target.Building.Owner == u.Owner)
+	isFriendly := (target.unit != nil && target.unit.Owner == u.Owner) ||
+		(target.building != nil && target.building.Owner == u.Owner)
 
 	if isFriendly && !u.AllowFriendlyFire {
 		return fmt.Errorf("atak na jednostkę sojuszniczą niedozwolony")
 	}
 
-	if target.Building != nil {
-		if target.Building.Type == buildingPalisade && !u.Type.canDamagePalisades() {
+	if target.building != nil {
+		if target.building.Type == buildingPalisade && !u.Type.canDamagePalisades() {
 			return fmt.Errorf("jednostka nie może niszczyć palisad")
 		}
 
-		if target.Building.HP == 0 {
+		if target.building.HP == 0 {
 			return fmt.Errorf("budynek zburzony")
 		}
 	}
 
-	if target.Unit != nil && target.Unit.HP == 0 {
+	if target.unit != nil && target.unit.HP == 0 {
 		return fmt.Errorf("cel już ubity")
 	}
 
-	if target.Tile != nil && !target.Tile.isStandingTree() {
+	if target.tile != nil && !target.tile.isStandingTree() {
 		return fmt.Errorf("drzewo zostało już ścięte")
 	}
 
@@ -427,12 +427,12 @@ func (u *unit) canAttackTarget(target *combatTarget) bool {
 // !
 func (u *unit) getRangedTargetCoords(target *combatTarget) (*point, bool) {
 	switch {
-	case target.Unit != nil:
-		return &point{X: target.Unit.X, Y: target.Unit.Y}, true
-	case target.Building != nil:
-		return getClosestOccupiedTile(&point{X: u.X, Y: u.Y}, &target.Building.OccupiedTiles)
-	case target.Tile != nil: // drzewa dla unitPriest
-		return &point{X: target.Tile.X, Y: target.Tile.Y}, true
+	case target.unit != nil:
+		return &point{X: target.unit.X, Y: target.unit.Y}, true
+	case target.building != nil:
+		return getClosestOccupiedTile(&point{X: u.X, Y: u.Y}, &target.building.OccupiedTiles)
+	case target.tile != nil: // drzewa dla unitPriest
+		return &point{X: target.tile.x, Y: target.tile.y}, true
 
 	}
 
@@ -443,14 +443,14 @@ func (u *unit) handleTargetPostAttack(target *combatTarget) {
 	// Sprawdź czy cel przestał istnieć LUB ma 0 HP
 	var targetDestroyed bool
 
-	if target.Unit != nil && (!target.Unit.Exists || target.Unit.HP == 0) {
+	if target.unit != nil && (!target.unit.Exists || target.unit.HP == 0) {
 		targetDestroyed = true
 	}
 
-	if target.Building != nil {
-		if target.Building.Type == buildingBridge {
+	if target.building != nil {
+		if target.building.Type == buildingBridge {
 			targetDestroyed = false
-		} else if !target.Building.Exists || target.Building.HP == 0 {
+		} else if !target.building.Exists || target.building.HP == 0 {
 			targetDestroyed = true
 		}
 	}
@@ -471,7 +471,7 @@ func (u *unit) findNearestPalisade(bState *battleState, radius uint8,
 	minD := math.MaxFloat64
 
 	for _, pal := range bState.Buildings {
-		if pal == nil || !pal.Exists || pal.Type != buildingPalisade {
+		if pal.isAlive() || pal.Type != buildingPalisade {
 			continue
 		}
 
@@ -496,14 +496,14 @@ func (u *unit) isImportantPalisade(palisade *building, bState *battleState) bool
 		return false
 	}
 
-	if palisade == nil || !palisade.Exists || palisade.Type != buildingPalisade {
+	if !palisade.isAlive() || palisade.Type != buildingPalisade {
 		return false
 	}
 
 	palCenterX, palCenterY, _ := palisade.getCenter()
 
 	for _, bld := range bState.Buildings {
-		if bld == nil || !bld.Exists || bld.Owner == u.Owner || bld.Type == buildingPalisade || bld.ID == palisade.ID {
+		if !bld.isAlive() || bld.Owner == u.Owner || bld.Type == buildingPalisade || bld.ID == palisade.ID {
 			continue
 		}
 
@@ -563,7 +563,7 @@ func (u *unit) handleTargetSearchForAI(bState *battleState) {
 
 	primaryTargetUnit, primaryTargetBuilding, foundPrimary := findNearestEnemyExtended(u, bState)
 
-	if isPalisadeBreaker && foundPrimary && primaryTargetBuilding != nil && primaryTargetBuilding.Exists {
+	if isPalisadeBreaker && foundPrimary && primaryTargetBuilding.isAlive() {
 		ok := bState.Board.hasSpaceAroundBuilding(primaryTargetBuilding)
 
 		if !ok {
@@ -639,7 +639,7 @@ func (u *unit) actOnIdle(bState *battleState) {
 		return
 	}
 
-	if bState.Board.Tiles[u.X][u.Y].IsBurning {
+	if bState.Board.tiles[u.X][u.Y].isBurning {
 		u.fleeBurningTile(bState)
 
 		return
@@ -665,9 +665,9 @@ func (u *unit) fleeBurningTile(bState *battleState) {
 				continue
 			}
 
-			electedTile := &bState.Board.Tiles[checkX][checkY]
+			electedTile := &bState.Board.tiles[checkX][checkY]
 
-			if !electedTile.IsBurning && electedTile.GhostEffect && electedTile.Unit == nil &&
+			if !electedTile.isBurning && electedTile.ghostEffect && electedTile.unit == nil &&
 				isWalkableUnit(bState.Board, uint8(checkX), uint8(checkY), u) {
 				safeTiles = append(safeTiles, point{X: uint8(checkX), Y: uint8(checkY)})
 			}
@@ -795,7 +795,7 @@ func (u *unit) handleTargetReached(bState *battleState) {
 
 func (u *unit) work(bState *battleState) {
 	target, err := bState.resolveTarget(u.Target)
-	if err != nil || target.Building == nil {
+	if err != nil || target.building == nil {
 		u.setIdleWithReason("cel budywy/naprawy przepadł")
 
 		return
@@ -812,9 +812,9 @@ func (u *unit) work(bState *battleState) {
 
 	if u.Command == cmdUBuild {
 		u.State = stateBuilding
-		u.build(target.Building, amount)
+		u.build(target.building, amount)
 	} else {
 		u.State = stateRepairing
-		u.repair(target.Building, amount)
+		u.repair(target.building, amount)
 	}
 }

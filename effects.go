@@ -12,29 +12,29 @@ func joinPalisade(x, y uint8, board *boardData) {
 
 func updateAdjacentPalisades(x, y uint8, board *boardData) {
 	// Góra
-	if y > 0 && isPalisade(board.Tiles[x][y-1].TextureID) && board.Tiles[x][y-1].Building != nil {
-		if !board.Tiles[x][y-1].Building.IsUnderConstruction {
+	if y > 0 && isPalisade(board.tiles[x][y-1].textureID) && board.tiles[x][y-1].building != nil {
+		if !board.tiles[x][y-1].building.IsUnderConstruction {
 			applyPalisadeProcessing(x, y-1, board)
 		}
 	}
 
 	// Dół
-	if y < boardMaxY-1 && isPalisade(board.Tiles[x][y+1].TextureID) && board.Tiles[x][y+1].Building != nil {
-		if !board.Tiles[x][y+1].Building.IsUnderConstruction {
+	if y < boardMaxY-1 && isPalisade(board.tiles[x][y+1].textureID) && board.tiles[x][y+1].building != nil {
+		if !board.tiles[x][y+1].building.IsUnderConstruction {
 			applyPalisadeProcessing(x, y+1, board)
 		}
 	}
 
 	// Prawo
-	if x < boardMaxX-1 && isPalisade(board.Tiles[x+1][y].TextureID) && board.Tiles[x+1][y].Building != nil {
-		if !board.Tiles[x+1][y].Building.IsUnderConstruction {
+	if x < boardMaxX-1 && isPalisade(board.tiles[x+1][y].textureID) && board.tiles[x+1][y].building != nil {
+		if !board.tiles[x+1][y].building.IsUnderConstruction {
 			applyPalisadeProcessing(x+1, y, board)
 		}
 	}
 
 	// Lewo
-	if x > 0 && isPalisade(board.Tiles[x-1][y].TextureID) && board.Tiles[x-1][y].Building != nil {
-		if !board.Tiles[x-1][y].Building.IsUnderConstruction {
+	if x > 0 && isPalisade(board.tiles[x-1][y].textureID) && board.tiles[x-1][y].building != nil {
+		if !board.tiles[x-1][y].building.IsUnderConstruction {
 			applyPalisadeProcessing(x-1, y, board)
 		}
 	}
@@ -53,15 +53,15 @@ func updateWorldTimers(bState *battleState) {
 
 		for y := uint8(1); y < boardMaxY-1; y++ {
 			for x := uint8(1); x < boardMaxX-1; x++ {
-				currentTile := &bState.Board.Tiles[x][y]
+				currentTile := &bState.Board.tiles[x][y]
 
 				// Zarządzanie efektem odrastania trawy.
-				switch currentTile.GrazedOverlayID {
+				switch currentTile.grazedOverlayID {
 				case uint8(spriteGrassStubbed):
-					currentTile.GrazedOverlayID = uint8(spriteGrassGrazed)
+					currentTile.grazedOverlayID = uint8(spriteGrassGrazed)
 				// Czyli zawsze jest nakładka spriteGrassGrazed i trzeba patrzeć też na IsGrazed
 				case uint8(spriteGrassGrazed):
-					currentTile.IsGrazed = false
+					currentTile.isGrazed = false
 				}
 			}
 		}
@@ -77,11 +77,11 @@ func healingShrine(bState *battleState) {
 	// jeżeli kapliczka może leczyć
 	for _, healingSpot := range bState.HealingShrines {
 		// Wybieramy kapliczkę
-		healingTile := &bState.Board.Tiles[healingSpot.X][healingSpot.Y]
+		healingTile := &bState.Board.tiles[healingSpot.X][healingSpot.Y]
 		// Sprawdzamy, czy w kapliczce ktoś jest
-		if healingTile.Unit != nil {
+		if healingTile.unit != nil {
 			// bierzemy znalezioną jednostkę
-			u := healingTile.Unit
+			u := healingTile.unit
 			// Sprawdzamy, czy potrzebuje leczenia
 			// takie sprawdzenie, to raczej powinno być w tryToHeal, czy cos
 			if u.HP != u.MaxHP {
@@ -146,7 +146,7 @@ func burningTileEffect(bState *battleState) {
 			burningTile.processTreeFire(bState)
 
 		// Zwyczajny przypadek zapalenia się kafelka.
-		case burningTile.IsBurning:
+		case burningTile.isBurning:
 			burningTile.processNormalFire()
 
 			// Co osiem klatek dodatkowe obrażenia od ognia.
@@ -163,15 +163,15 @@ func burningTileEffect(bState *battleState) {
 
 func ghostEffect(bState *battleState) {
 	for _, ghostTile := range bState.GhostsList {
-		if ghostTile.GhostEffectCounter > 0 {
+		if ghostTile.ghostEffectCounter > 0 {
 
-			ghostTile.GhostEffectCounter--
+			ghostTile.ghostEffectCounter--
 			// 2. Zadaję obrażenia
-			if ghostTile.Unit != nil && ghostTile.Unit.Exists {
-				ghostTile.Unit.takeDamage(ghostTile.GhostDamage)
+			if ghostTile.unit != nil && ghostTile.unit.Exists {
+				ghostTile.unit.takeDamage(ghostTile.ghostDamage)
 			}
 		} else {
-			ghostTile.GhostEffect = false
+			ghostTile.ghostEffect = false
 		}
 	}
 }
@@ -186,20 +186,20 @@ func fallingTreeEffect(bState *battleState) {
 
 			case treeLeaning:
 				// 1. Lekko przechylone, 3 kafelki do narysowania
-				if !currentTile.IsBurnt {
-					currentTile.TextureID = spriteDryFallingStump
+				if !currentTile.isBurnt {
+					currentTile.textureID = spriteDryFallingStump
 				} else {
-					currentTile.TextureID = spriteBurntFallingTreeStump
+					currentTile.textureID = spriteBurntFallingTreeStump
 				}
 
 				currentTile.treeState = treeFalling
 
 			case treeFalling:
 				// 2. przechylone 45 stopni, dwa kafelki do narysowania
-				if !currentTile.IsBurnt {
-					currentTile.TextureID = spriteDryFallenTreeStump
+				if !currentTile.isBurnt {
+					currentTile.textureID = spriteDryFallenTreeStump
 				} else {
-					currentTile.TextureID = spriteBurntFallenTreeStump
+					currentTile.textureID = spriteBurntFallenTreeStump
 				}
 
 				currentTile.treeState = treeImpact
@@ -208,11 +208,11 @@ func fallingTreeEffect(bState *battleState) {
 				// 3. Upadło, wywołuje określone efekty na sąsiednich kafelkach jeśli
 				// Drzewo upada w granicach planszy, żeby móc bezpiecznie wywołać efekty
 				// na sąsiednim kafelku
-				if currentTile.X-1 > 0 {
-					adjacentTile := &bState.Board.Tiles[currentTile.X-1][currentTile.Y]
+				if currentTile.x-1 > 0 {
+					adjacentTile := &bState.Board.tiles[currentTile.x-1][currentTile.y]
 
 					// Obalamy sąsiednie suche drzewo
-					if adjacentTile.TextureID == spriteDryTreeStump00 {
+					if adjacentTile.textureID == spriteDryTreeStump00 {
 						adjacentTile.treeFall(bState)
 					} else {
 						// Lub zadajemy obrażenia
@@ -220,7 +220,7 @@ func fallingTreeEffect(bState *battleState) {
 					}
 				}
 
-				currentTile.IsWalkable = true
+				currentTile.isWalkable = true
 				currentTile.treeState = treeFell
 
 			case treeFell:

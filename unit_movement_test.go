@@ -33,10 +33,10 @@ func TestUnit_move_BasicProgression(t *testing.T) {
 		if u.PathIndex != 2 {
 			t.Errorf("u.PathIndex = %d, want 2", u.PathIndex)
 		}
-		if bState.Board.Tiles[5][5].Unit != nil {
+		if bState.Board.tiles[5][5].unit != nil {
 			t.Error("old tile (5,5) should be cleared")
 		}
-		if bState.Board.Tiles[6][5].Unit != u {
+		if bState.Board.tiles[6][5].unit != u {
 			t.Error("new tile (6,5) should reference unit")
 		}
 		if u.Delay != u.MaxDelay {
@@ -52,10 +52,10 @@ func TestUnit_move_BasicProgression(t *testing.T) {
 		if u.X != 7 || u.Y != 5 {
 			t.Errorf("u position = (%d,%d), want (7,5)", u.X, u.Y)
 		}
-		if bState.Board.Tiles[6][5].Unit != nil {
+		if bState.Board.tiles[6][5].unit != nil {
 			t.Error("old tile (6,5) should be cleared")
 		}
-		if bState.Board.Tiles[7][5].Unit != u {
+		if bState.Board.tiles[7][5].unit != u {
 			t.Error("new tile (7,5) should reference unit")
 		}
 	})
@@ -195,7 +195,7 @@ func TestUnit_move_ObstacleAndRecalculation(t *testing.T) {
 		for dx := -1; dx <= 1; dx++ {
 			for dy := -1; dy <= 1; dy++ {
 				if dx != 0 || dy != 0 {
-					bState.Board.Tiles[5+dx][5+dy].IsWalkable = false
+					bState.Board.tiles[5+dx][5+dy].isWalkable = false
 				}
 			}
 		}
@@ -229,9 +229,9 @@ func TestUnit_move_ObstacleAndRecalculation(t *testing.T) {
 		u.PathIndex = 1
 
 		// Przemieszczamy wroga na (20, 5) i aktualizujemy kafelek planszy
-		bState.Board.Tiles[15][5].Unit = nil
+		bState.Board.tiles[15][5].unit = nil
 		enemy.X, enemy.Y = 20, 5
-		bState.Board.Tiles[20][5].Unit = enemy
+		bState.Board.tiles[20][5].unit = enemy
 
 		// hasValidPath zwróci false, bo Target.Position w u.Target nie zgadza się z pozycją wroga
 		if u.hasValidPath(bState) {
@@ -263,7 +263,7 @@ func TestUnit_canMoveTo(t *testing.T) {
 	board := newTestBoard()
 	u := newTestUnit(1, unitSwordsman, 5, 5, testHumanPlayer)
 	other := newTestUnit(2, unitArcher, 6, 5, testAIPlayer)
-	board.Tiles[6][5].Unit = other
+	board.tiles[6][5].unit = other
 
 	tests := []struct {
 		name string
@@ -286,7 +286,7 @@ func TestUnit_canMoveTo(t *testing.T) {
 	}
 
 	t.Run("unwalkable tile returns false", func(t *testing.T) {
-		board.Tiles[7][7].IsWalkable = false
+		board.tiles[7][7].isWalkable = false
 		if u.canMoveTo(7, 7, board) {
 			t.Error("unwalkable tile should return false")
 		}

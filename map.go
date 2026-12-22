@@ -50,7 +50,7 @@ func updateMapTerrainCache(bState *battleState, pState *programState) {
 
 	for x := range boardMaxX {
 		for y := range boardMaxY {
-			tileID := bState.Board.Tiles[x][y].TextureID
+			tileID := bState.Board.tiles[x][y].textureID
 			color := getMapColor(tileID)
 
 			w := mapXGrid[x+1] - mapXGrid[x]

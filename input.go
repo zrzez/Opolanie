@@ -70,17 +70,17 @@ func handleGameUIClicks(iState inputState, bState *battleState, pState *programS
 					// Na podstawie stanu kursora ustalamy, jak rozumieć kliknięcie
 					switch action.State {
 					case mouseStatePlaceConstruction:
-						bState.CurrentMessage.Text = "Wskaż miejsce"
-						bState.CurrentMessage.Duration = 60
+						bState.CurrentMessage.text = "Wskaż miejsce"
+						bState.CurrentMessage.duration = 60
 
 					case mouseStateWorking:
-						bState.CurrentMessage.Text = "Wskaż budynek do naprawy"
-						bState.CurrentMessage.Duration = 60
+						bState.CurrentMessage.text = "Wskaż budynek do naprawy"
+						bState.CurrentMessage.duration = 60
 
 					case mouseStateCasting:
 						bState.CurrentCommands[0] = action.Cmd
-						bState.CurrentMessage.Text = "Wskaż cel czaru"
-						bState.CurrentMessage.Duration = 60
+						bState.CurrentMessage.text = "Wskaż cel czaru"
+						bState.CurrentMessage.duration = 60
 
 					default:
 						// Nigdy nie powinno się wydarzyć, bo czyścimy actionCmd.
@@ -126,7 +126,7 @@ func handleGameShortcuts(bState *battleState) bool {
 
 		if rl.IsKeyPressed(key) {
 			if isShiftDown {
-				if bState.CurrentSelection.OwnerID != bState.PlayerID {
+				if bState.CurrentSelection.ownerID != bState.PlayerID {
 					return true
 				}
 
@@ -141,27 +141,27 @@ func handleGameShortcuts(bState *battleState) bool {
 				bState.ControlGroups[i] = controlGroup{}
 
 				for _, uID := range selectedUnitIDs {
-					bState.ControlGroups[i].Units = append(bState.ControlGroups[i].Units, controlGroupUnit{UnitID: uID})
+					bState.ControlGroups[i].units = append(bState.ControlGroups[i].units, controlGroupUnit{unitID: uID})
 				}
 
 				return true
 			}
 
-			if len(bState.ControlGroups[i].Units) == 0 {
+			if len(bState.ControlGroups[i].units) == 0 {
 				return true
 			}
 
 			clearSelection(bState)
 
 			firstUnitInGroup := true
-			for _, groupUnit := range bState.ControlGroups[i].Units {
-				currentUnit, ok := bState.getUnitByID(groupUnit.UnitID)
+			for _, groupUnit := range bState.ControlGroups[i].units {
+				currentUnit, ok := bState.getUnitByID(groupUnit.unitID)
 				if ok && currentUnit.Exists && currentUnit.Owner == bState.PlayerID {
 					currentUnit.IsSelected = true
 					if firstUnitInGroup {
 						bState.CurrentSelection = selectionState{
-							OwnerID: currentUnit.Owner,
-							Selection: targetReference{
+							ownerID: currentUnit.Owner,
+							selection: targetReference{
 								Kind: targetUnit,
 								ID:   uint(currentUnit.ID),
 							},
@@ -179,8 +179,8 @@ func handleGameShortcuts(bState *battleState) bool {
 		}
 	}
 
-	if bState.CurrentSelection.Selection.Kind == targetUnit && bState.CurrentSelection.OwnerID == bState.PlayerID {
-		selectedUnit, ok := bState.getUnitByID(unitID(bState.CurrentSelection.Selection.ID))
+	if bState.CurrentSelection.selection.Kind == targetUnit && bState.CurrentSelection.ownerID == bState.PlayerID {
+		selectedUnit, ok := bState.getUnitByID(unitID(bState.CurrentSelection.selection.ID))
 		if !ok || !selectedUnit.Exists {
 			clearSelection(bState)
 			return false
@@ -317,8 +317,8 @@ func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY 
 		bState.MouseState = mouseStateNormal
 		bState.PendingCommand = nil
 		bState.DragContext.IsActive = false
-		bState.CurrentMessage.Text = "Anulowano"
-		bState.CurrentMessage.Duration = 30
+		bState.CurrentMessage.text = "Anulowano"
+		bState.CurrentMessage.duration = 30
 
 		return true
 	}
@@ -328,17 +328,17 @@ func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY 
 		return false
 	}
 
-	targetedTile := &bState.Board.Tiles[tileX][tileY]
+	targetedTile := &bState.Board.tiles[tileX][tileY]
 
 	var targetRef targetReference
 	targetRef.Position = point{X: tileX, Y: tileY}
 
-	if targetedTile.Unit != nil {
+	if targetedTile.unit != nil {
 		targetRef.Kind = targetUnit
-		targetRef.ID = uint(targetedTile.Unit.ID)
-	} else if targetedTile.Building != nil {
+		targetRef.ID = uint(targetedTile.unit.ID)
+	} else if targetedTile.building != nil {
 		targetRef.Kind = targetBuilding
-		targetRef.ID = uint(targetedTile.Building.ID)
+		targetRef.ID = uint(targetedTile.building.ID)
 	} else {
 		targetRef.Kind = targetTile
 	}
@@ -366,9 +366,9 @@ func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY 
 	}
 
 	// Komunikat wyświetla się TYLKO jeśli nikt z grupy nie mógł wykonać akcji
-	if !anyCommandValid && isTreeStump(targetedTile.TextureID) {
-		bState.CurrentMessage.Text = "Zaznaczone jednostki nie mogą atakować drzew!"
-		bState.CurrentMessage.Duration = 60
+	if !anyCommandValid && isTreeStump(targetedTile.textureID) {
+		bState.CurrentMessage.text = "Zaznaczone jednostki nie mogą atakować drzew!"
+		bState.CurrentMessage.duration = 60
 	}
 
 	return true
@@ -386,11 +386,11 @@ func resolveUnitRightClickCommand(u *unit, targetTile *tile, bState *battleState
 
 	switch {
 	// 0. Chodzenie po zniszczonej palisadzie
-	case target.Building != nil && target.Building.Type == buildingPalisade && target.Building.IsUnderConstruction:
+	case target.building != nil && target.building.Type == buildingPalisade && target.building.IsUnderConstruction:
 		cmdType = cmdUMove
 
 	// 1. Pastuch kradnie wrogą krowę
-	case u.Type == unitShepherd && target.Unit != nil && target.Unit.Type == unitCow && target.Unit.Owner != bState.PlayerID:
+	case u.Type == unitShepherd && target.unit != nil && target.unit.Type == unitCow && target.unit.Owner != bState.PlayerID:
 		cmdType = cmdUStealCow
 
 	// 2. Atak na wrogie jednostki i budynki
@@ -398,7 +398,7 @@ func resolveUnitRightClickCommand(u *unit, targetTile *tile, bState *battleState
 		cmdType = cmdUAttack
 
 	// 3. Ścinanie drzewa
-	case isTreeStump(targetTile.TextureID):
+	case isTreeStump(targetTile.textureID):
 		if u.canDamageTree(targetTile) {
 			cmdType = cmdUAttack
 		} else {
@@ -406,18 +406,18 @@ func resolveUnitRightClickCommand(u *unit, targetTile *tile, bState *battleState
 		}
 
 	// 4. Nasz drwal najeżdża na naszą budowę
-	case u.Type == unitAxeman && target.Building != nil && targetOwner == bState.PlayerID:
+	case u.Type == unitAxeman && target.building != nil && targetOwner == bState.PlayerID:
 		switch {
-		case target.Building.IsUnderConstruction:
+		case target.building.IsUnderConstruction:
 			cmdType = cmdUBuild
-		case target.Building.HP < target.Building.MaxHP:
+		case target.building.HP < target.building.MaxHP:
 			cmdType = cmdURepair
 		}
 
 	// 5. Nieudane wydanie rozkazu pójścia w jakieś miejsce
-	case !targetTile.IsWalkable:
-		bState.CurrentMessage.Text = "Nieprzechodnie!"
-		bState.CurrentMessage.Duration = 60
+	case !targetTile.isWalkable:
+		bState.CurrentMessage.text = "Nieprzechodnie!"
+		bState.CurrentMessage.duration = 60
 		isCommandValid = false
 	}
 
@@ -447,11 +447,11 @@ func handleMouseStateWorking(tileX, tileY uint8, bState *battleState, iState inp
 		return
 	}
 
-	targetedBuilding := bState.Board.Tiles[tileX][tileY].Building
+	targetedBuilding := bState.Board.tiles[tileX][tileY].building
 
 	if targetedBuilding == nil {
-		bState.CurrentMessage.Text = "Wskaż budynek! "
-		bState.CurrentMessage.Duration = 30
+		bState.CurrentMessage.text = "Wskaż budynek! "
+		bState.CurrentMessage.duration = 30
 
 		return
 	}
@@ -463,8 +463,8 @@ func handleMouseStateWorking(tileX, tileY uint8, bState *battleState, iState inp
 	case targetedBuilding.isRepairable(bState.PlayerID):
 		cmd.ActionType = cmdURepair
 	default:
-		bState.CurrentMessage.Text = "Budynek nie wymaga naprawy! "
-		bState.CurrentMessage.Duration = 60
+		bState.CurrentMessage.text = "Budynek nie wymaga naprawy! "
+		bState.CurrentMessage.duration = 60
 		bState.PendingCommand = nil
 		bState.MouseState = mouseStateNormal
 
@@ -514,7 +514,7 @@ func handleMouseStateCasting(tileX, tileY uint8, bState *battleState) {
 // pięć przycisków: atak(0), stop(1), czar1(2), czar2(3),naprawa(4) jeżeli coś innego będzie
 // dodane to mam problem. Dodatkowo jest problem mieszania kontekstu bojowego z gospodarczym.
 func handleMouseStateNormalPressed(tileX, tileY uint8, bState *battleState, iState inputState, pState *programState) {
-	tileUnderCursor := &bState.Board.Tiles[tileX][tileY]
+	tileUnderCursor := &bState.Board.tiles[tileX][tileY]
 	targetID, _ := tileUnderCursor.getTargetFromTile()
 
 	if targetID != 0 {
@@ -654,15 +654,15 @@ func clearSelection(bState *battleState) {
 		}
 	}
 
-	if bState.CurrentSelection.Selection.Kind != targetNone {
+	if bState.CurrentSelection.selection.Kind != targetNone {
 		bState.CurrentSelection = selectionState{}
 	}
 }
 
 func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
-	currentTile := &bState.Board.Tiles[tileX][tileY]
-	currentUnit := currentTile.Unit
-	bld := currentTile.Building
+	currentTile := &bState.Board.tiles[tileX][tileY]
+	currentUnit := currentTile.unit
+	bld := currentTile.building
 
 	if currentUnit == nil && bld == nil {
 		found := false
@@ -671,10 +671,10 @@ func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
 		for j := originalTileY - 1; j <= originalTileY+1; j++ {
 			for i := originalTileX - 1; i <= originalTileX+1; i++ {
 				if i < boardMaxX && j < boardMaxY {
-					nt := &bState.Board.Tiles[i][j]
-					if nt.Unit != nil || nt.Building != nil {
-						currentUnit = nt.Unit
-						bld = nt.Building
+					nt := &bState.Board.tiles[i][j]
+					if nt.unit != nil || nt.building != nil {
+						currentUnit = nt.unit
+						bld = nt.building
 						found = true
 
 						break
@@ -697,20 +697,20 @@ func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
 
 	isShiftDown := rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.KeyRightShift)
 
-	if currentUnit != nil && currentUnit.Exists {
+	if currentUnit.isAlive() {
 		if currentUnit.Owner != bState.PlayerID {
 			clearSelection(bState)
 
 			bState.CurrentSelection = selectionState{
-				OwnerID: currentUnit.Owner,
-				Selection: targetReference{
+				ownerID: currentUnit.Owner,
+				selection: targetReference{
 					Kind: targetUnit,
 					ID:   uint(currentUnit.ID),
 				},
 			}
 
-			bState.CurrentMessage.Text = fmt.Sprintf("Wroga jednostka: %v", currentUnit.Type)
-			bState.CurrentMessage.Duration = 20
+			bState.CurrentMessage.text = fmt.Sprintf("Wroga jednostka: %v", currentUnit.Type)
+			bState.CurrentMessage.duration = 20
 			bState.MouseState = mouseStateNormal
 
 			return
@@ -718,16 +718,16 @@ func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
 
 		if isShiftDown {
 			currentUnit.IsSelected = !currentUnit.IsSelected
-			if !currentUnit.IsSelected && bState.CurrentSelection.Selection.ID == uint(currentUnit.ID) &&
-				bState.CurrentSelection.Selection.Kind == targetUnit {
+			if !currentUnit.IsSelected && bState.CurrentSelection.selection.ID == uint(currentUnit.ID) &&
+				bState.CurrentSelection.selection.Kind == targetUnit {
 
 				foundNewPrimary := false
 
 				for _, u := range bState.Units {
 					if u.Exists && u.IsSelected && u.Owner == bState.PlayerID {
 						bState.CurrentSelection = selectionState{
-							OwnerID:   u.Owner,
-							Selection: targetReference{Kind: targetUnit, ID: uint(u.ID)},
+							ownerID:   u.Owner,
+							selection: targetReference{Kind: targetUnit, ID: uint(u.ID)},
 						}
 
 						foundNewPrimary = true
@@ -739,10 +739,10 @@ func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
 				if !foundNewPrimary {
 					bState.CurrentSelection = selectionState{}
 				}
-			} else if currentUnit.IsSelected && bState.CurrentSelection.Selection.Kind == targetNone {
+			} else if currentUnit.IsSelected && bState.CurrentSelection.selection.Kind == targetNone {
 				bState.CurrentSelection = selectionState{
-					OwnerID:   currentUnit.Owner,
-					Selection: targetReference{Kind: targetUnit, ID: uint(currentUnit.ID)},
+					ownerID:   currentUnit.Owner,
+					selection: targetReference{Kind: targetUnit, ID: uint(currentUnit.ID)},
 				}
 			}
 
@@ -751,21 +751,21 @@ func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
 			currentUnit.IsSelected = true
 
 			bState.CurrentSelection = selectionState{
-				OwnerID:   currentUnit.Owner,
-				Selection: targetReference{Kind: targetUnit, ID: uint(currentUnit.ID)},
+				ownerID:   currentUnit.Owner,
+				selection: targetReference{Kind: targetUnit, ID: uint(currentUnit.ID)},
 			}
 		}
 
 		if currentUnit.IsSelected && currentUnit.Owner == bState.PlayerID {
 			switch currentUnit.Type {
 			case unitCow:
-				bState.CurrentMessage.Text = "Muuu ?"
+				bState.CurrentMessage.text = "Muuu ?"
 			case unitAxeman:
-				bState.CurrentMessage.Text = "Tak ?"
+				bState.CurrentMessage.text = "Tak ?"
 			default:
-				bState.CurrentMessage.Text = "Rozkaz?"
+				bState.CurrentMessage.text = "Rozkaz?"
 			}
-			bState.CurrentMessage.Duration = 20
+			bState.CurrentMessage.duration = 20
 		}
 		bState.MouseState = mouseStateNormal
 
@@ -775,17 +775,17 @@ func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
 		}
 
 		bState.CurrentSelection = selectionState{
-			OwnerID:   bld.Owner,
-			Selection: targetReference{Kind: targetBuilding, ID: uint(bld.ID)},
+			ownerID:   bld.Owner,
+			selection: targetReference{Kind: targetBuilding, ID: uint(bld.ID)},
 		}
 		bState.MouseState = mouseStateNormal
 
 		if bld.Owner == bState.PlayerID {
-			bState.CurrentMessage.Text = fmt.Sprintf("Moja budowla: %v", bld.Type)
+			bState.CurrentMessage.text = fmt.Sprintf("Moja budowla: %v", bld.Type)
 		} else {
-			bState.CurrentMessage.Text = fmt.Sprintf("Wroga budowla: %v", bld.Type)
+			bState.CurrentMessage.text = fmt.Sprintf("Wroga budowla: %v", bld.Type)
 		}
-		bState.CurrentMessage.Duration = 20
+		bState.CurrentMessage.duration = 20
 	} else {
 		clearSelection(bState)
 		bState.MouseState = mouseStateNormal
@@ -836,8 +836,8 @@ func performBoxSelection(bState *battleState, startPosition, endPosistion rl.Vec
 
 	if selectedCount > 0 {
 		bState.CurrentSelection = selectionState{
-			OwnerID:   firstSelectedUnit.Owner,
-			Selection: targetReference{Kind: targetUnit, ID: uint(firstSelectedUnit.ID)},
+			ownerID:   firstSelectedUnit.Owner,
+			selection: targetReference{Kind: targetUnit, ID: uint(firstSelectedUnit.ID)},
 		}
 	} else {
 		clearSelection(bState)
@@ -951,7 +951,7 @@ func handleMinimapRightMouse(
 	tileX := uint8(math.Min(math.Max(worldX/float64(tileWidth), 0), float64(boardMaxX-1)))
 	tileY := uint8(math.Min(math.Max(worldY/float64(tileHeight), 0), float64(boardMaxY-1)))
 
-	currentTile := &bState.Board.Tiles[tileX][tileY]
+	currentTile := &bState.Board.tiles[tileX][tileY]
 	targetID, targetOwner := currentTile.getTargetFromTile()
 
 	cmdType := cmdUMove
@@ -959,8 +959,8 @@ func handleMinimapRightMouse(
 	if targetID != 0 && (targetOwner != bState.PlayerID || iState.IsCtrlKeyDown) {
 		cmdType = cmdUAttack
 	} else if !isWalkable(bState.Board, tileX, tileY) {
-		bState.CurrentMessage.Text = "Nieprzechodnie!"
-		bState.CurrentMessage.Duration = 60
+		bState.CurrentMessage.text = "Nieprzechodnie!"
+		bState.CurrentMessage.duration = 60
 
 		return true
 	}

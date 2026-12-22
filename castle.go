@@ -106,27 +106,27 @@ func (playerS *playerState) handleProductionCommand(cmd *command, bState *battle
 	if !ok {
 		switch errCode {
 		case produceErrNoRoom:
-			bState.CurrentMessage.Text = "TWORZENIE JEDNOSTKI: NIE MA MIEJSCA W BUDYNKU!"
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = "TWORZENIE JEDNOSTKI: NIE MA MIEJSCA W BUDYNKU!"
+			bState.CurrentMessage.duration = 60
 		case produceErrInvalidOwner:
 			// nie powinno mieć miejsca
-			bState.CurrentMessage.Text = "TWORZENIE JEDNOSTKI: TO NIE TWÓJ BUDYNEK!"
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = "TWORZENIE JEDNOSTKI: TO NIE TWÓJ BUDYNEK!"
+			bState.CurrentMessage.duration = 60
 		case produceErrPopulationLimit:
-			bState.CurrentMessage.Text = "TWORZENIE JEDNOSTKI: NIE MOŻESZ MIEĆ WIĘCEJ JEDNOSTEK!"
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = "TWORZENIE JEDNOSTKI: NIE MOŻESZ MIEĆ WIĘCEJ JEDNOSTEK!"
+			bState.CurrentMessage.duration = 60
 		case produceErrInvalidType:
-			bState.CurrentMessage.Text = "TWORZENIE JEDNOSTKI: NIEZNANY RODZAJ JEDNOSTKI!"
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = "TWORZENIE JEDNOSTKI: NIEZNANY RODZAJ JEDNOSTKI!"
+			bState.CurrentMessage.duration = 60
 		case produceErrMilk:
-			bState.CurrentMessage.Text = "TWORZENIE JEDNOSTKI: NIEDOBÓR MLEKA!"
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = "TWORZENIE JEDNOSTKI: NIEDOBÓR MLEKA!"
+			bState.CurrentMessage.duration = 60
 		case produceErrNoSpace:
-			bState.CurrentMessage.Text = "TWORZENIE JEDNOSTKI: NIE MA MIEJSCA PRZY BUDYNKU!"
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = "TWORZENIE JEDNOSTKI: NIE MA MIEJSCA PRZY BUDYNKU!"
+			bState.CurrentMessage.duration = 60
 		default:
-			bState.CurrentMessage.Text = "TWORZENIE JEDNOSTKI: COŚ POSZŁO PIERUŃSKO NIE TAK ZE SPRAWDZENIEM!"
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = "TWORZENIE JEDNOSTKI: COŚ POSZŁO PIERUŃSKO NIE TAK ZE SPRAWDZENIEM!"
+			bState.CurrentMessage.duration = 60
 		}
 
 		return
@@ -143,8 +143,8 @@ func (playerS *playerState) handleConstructionCommand(cmd *command, bState *batt
 	bType := buildingType(cmd.CreateType)
 
 	if bType == 0 {
-		bState.CurrentMessage.Text = "Błąd: nie określono typu budynku. " // nie powinno się wydarzyć nigdy…
-		bState.CurrentMessage.Duration = 60
+		bState.CurrentMessage.text = "Błąd: nie określono typu budynku. " // nie powinno się wydarzyć nigdy…
+		bState.CurrentMessage.duration = 60
 
 		return
 	}
@@ -155,15 +155,15 @@ func (playerS *playerState) handleConstructionCommand(cmd *command, bState *batt
 	if !ok {
 		switch errCode {
 		case buildErrLimit:
-			bState.CurrentMessage.Text = "Limit budynków!"
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = "Limit budynków!"
+			bState.CurrentMessage.duration = 60
 		case buildErrMilk:
 			stats := buildingDefs[bType]
-			bState.CurrentMessage.Text = fmt.Sprintf("Niedobór mleka! (%d)", stats.Cost)
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = fmt.Sprintf("Niedobór mleka! (%d)", stats.Cost)
+			bState.CurrentMessage.duration = 60
 		default:
-			bState.CurrentMessage.Text = "BUDOWA: COŚ POSZŁO PIERUŃSKO NIE TAK ZE SPRAWDZENIEM!"
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = "BUDOWA: COŚ POSZŁO PIERUŃSKO NIE TAK ZE SPRAWDZENIEM!"
+			bState.CurrentMessage.duration = 60
 		}
 
 		return
@@ -175,33 +175,33 @@ func (playerS *playerState) handleConstructionCommand(cmd *command, bState *batt
 	if !ok {
 		switch errCode {
 		case buildErrOutofBounds:
-			bState.CurrentMessage.Text = "Poza mapą!"
-			bState.CurrentMessage.Duration = 40
+			bState.CurrentMessage.text = "Poza mapą!"
+			bState.CurrentMessage.duration = 40
 		case buildErrOccupiedUnit:
-			bState.CurrentMessage.Text = "Miejsce zajęte przez jednostkę!"
-			bState.CurrentMessage.Duration = 40
+			bState.CurrentMessage.text = "Miejsce zajęte przez jednostkę!"
+			bState.CurrentMessage.duration = 40
 		case buildErrOccupiedBuilding:
-			bState.CurrentMessage.Text = "Miejsce zajęte przez budynek!"
-			bState.CurrentMessage.Duration = 40
+			bState.CurrentMessage.text = "Miejsce zajęte przez budynek!"
+			bState.CurrentMessage.duration = 40
 		case buildErrObstacle:
-			bState.CurrentMessage.Text = "Nie można na tym!"
-			bState.CurrentMessage.Duration = 40
+			bState.CurrentMessage.text = "Nie można na tym!"
+			bState.CurrentMessage.duration = 40
 		case buildErrWater:
-			bState.CurrentMessage.Text = "Nie można na wodzie!"
-			bState.CurrentMessage.Duration = 40
+			bState.CurrentMessage.text = "Nie można na wodzie!"
+			bState.CurrentMessage.duration = 40
 		case buildErrNoWater:
-			bState.CurrentMessage.Text = "Tu nie ma wody!"
-			bState.CurrentMessage.Duration = 40
+			bState.CurrentMessage.text = "Tu nie ma wody!"
+			bState.CurrentMessage.duration = 40
 		case buildErrNoRoadAccess:
-			bState.CurrentMessage.Text = "Brak dostępu do drogi!"
-			bState.CurrentMessage.Duration = 40
+			bState.CurrentMessage.text = "Brak dostępu do drogi!"
+			bState.CurrentMessage.duration = 40
 		case buildErrAlreadyPath:
-			bState.CurrentMessage.Text = "Tu już jest droga!"
-			bState.CurrentMessage.Duration = 40
+			bState.CurrentMessage.text = "Tu już jest droga!"
+			bState.CurrentMessage.duration = 40
 		case buildErrNone:
 		default:
-			bState.CurrentMessage.Text = "COŚ POSZŁO PIERUŃSKO NIE TAK ZE ŚRODOWISKIEM!"
-			bState.CurrentMessage.Duration = 60
+			bState.CurrentMessage.text = "COŚ POSZŁO PIERUŃSKO NIE TAK ZE ŚRODOWISKIEM!"
+			bState.CurrentMessage.duration = 60
 		}
 		return
 	}
@@ -212,8 +212,8 @@ func (playerS *playerState) handleConstructionCommand(cmd *command, bState *batt
 	if err != nil {
 		// Nigdy nie powinno się wydarzyć
 		log.Printf("BłĄD KRYTYCZNY PRZY BUDOWIE %v", err)
-		bState.CurrentMessage.Text = "Błąd budowyyyy"
-		bState.CurrentMessage.Duration = 60
+		bState.CurrentMessage.text = "Błąd budowyyyy"
+		bState.CurrentMessage.duration = 60
 	}
 
 	if bType == buildingRoad || bType == buildingPalisade || bType == buildingBridge {
@@ -263,18 +263,18 @@ func (playerS *playerState) handleUnitCommand(cmd *command, bState *battleState)
 		if !valid {
 			switch errCode {
 			case workErrWrongWorkerType:
-				bState.CurrentMessage.Text = "Ten rodzaj jednostki nie może naprawiać!"
-				bState.CurrentMessage.Duration = 60
+				bState.CurrentMessage.text = "Ten rodzaj jednostki nie może naprawiać!"
+				bState.CurrentMessage.duration = 60
 			case workErrInvalidTarget:
-				bState.CurrentMessage.Text = "Tego nie da się budować!"
-				bState.CurrentMessage.Duration = 60
+				bState.CurrentMessage.text = "Tego nie da się budować!"
+				bState.CurrentMessage.duration = 60
 			case workErrNotUnderConstruction:
-				bState.CurrentMessage.Text = "Nie wymaga budowy!"
-				bState.CurrentMessage.Duration = 60
+				bState.CurrentMessage.text = "Nie wymaga budowy!"
+				bState.CurrentMessage.duration = 60
 			case workErrNone:
 			default:
-				bState.CurrentMessage.Text = "COŚ POSZŁO PIERUŃSKO NIE TAK ZE SPRAWDZANIEM BUDOWY!"
-				bState.CurrentMessage.Duration = 60
+				bState.CurrentMessage.text = "COŚ POSZŁO PIERUŃSKO NIE TAK ZE SPRAWDZANIEM BUDOWY!"
+				bState.CurrentMessage.duration = 60
 			}
 
 			return
@@ -292,18 +292,18 @@ func (playerS *playerState) handleUnitCommand(cmd *command, bState *battleState)
 		if !valid {
 			switch errCode {
 			case workErrWrongWorkerType:
-				bState.CurrentMessage.Text = "Ten rodzaj jednostki nie może naprawiać!"
-				bState.CurrentMessage.Duration = 40
+				bState.CurrentMessage.text = "Ten rodzaj jednostki nie może naprawiać!"
+				bState.CurrentMessage.duration = 40
 			case workErrInvalidTarget:
-				bState.CurrentMessage.Text = "Tego nie da się naprawić!"
-				bState.CurrentMessage.Duration = 40
+				bState.CurrentMessage.text = "Tego nie da się naprawić!"
+				bState.CurrentMessage.duration = 40
 			case workErrNotRepairable:
-				bState.CurrentMessage.Text = "Nie wymaga naprawy!"
-				bState.CurrentMessage.Duration = 40
+				bState.CurrentMessage.text = "Nie wymaga naprawy!"
+				bState.CurrentMessage.duration = 40
 			case workErrNone:
 			default:
-				bState.CurrentMessage.Text = "COŚ POSZŁO PIERUŃSKO NIE TAK ZE SPRAWDZANIEM NAPRAWY!"
-				bState.CurrentMessage.Duration = 60
+				bState.CurrentMessage.text = "COŚ POSZŁO PIERUŃSKO NIE TAK ZE SPRAWDZANIEM NAPRAWY!"
+				bState.CurrentMessage.duration = 60
 			}
 
 			return

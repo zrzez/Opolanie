@@ -75,7 +75,7 @@ func validateConstructionSite(bType buildingType, tileX, tileY uint8, bState *ba
 		return false, buildErrNoDefinition // nigdy nie powinno mieć to miejsca
 	}
 
-	textureID := bState.Board.Tiles[tileX][tileY].TextureID
+	textureID := bState.Board.tiles[tileX][tileY].textureID
 
 	switch bType {
 	case buildingRoad:
@@ -160,15 +160,15 @@ func isWithinBoard(constructionX, constructionY uint8) (bool, uint8) {
 }
 
 func isFreeForConstruction(constructionX, constructionY uint8, bType buildingType, bState *battleState) (bool, uint8) {
-	currentTile := &bState.Board.Tiles[constructionX][constructionY]
+	currentTile := &bState.Board.tiles[constructionX][constructionY]
 
 	// Czy coś tu stoi?
-	if currentTile.Unit != nil {
+	if currentTile.unit != nil {
 		return false, buildErrOccupiedUnit
 	}
 
-	if currentTile.Building != nil {
-		existingIsUnfinishedPalisade := currentTile.Building.Type == buildingPalisade && currentTile.Building.IsUnderConstruction
+	if currentTile.building != nil {
+		existingIsUnfinishedPalisade := currentTile.building.Type == buildingPalisade && currentTile.building.IsUnderConstruction
 		buildingNonPalisade := bType != buildingPalisade
 
 		// Zezwalamy na budowę TYLKO w jednym przypadku:
@@ -182,7 +182,7 @@ func isFreeForConstruction(constructionX, constructionY uint8, bType buildingTyp
 	}
 
 	// Czy teren nadaje się pod budowę?
-	if isObstacle(currentTile.TextureID) {
+	if isObstacle(currentTile.textureID) {
 		return false, buildErrObstacle
 	}
 
@@ -203,14 +203,14 @@ func hasRoadAccess(x, y, size uint8, bState *battleState) bool {
 		// Sprawdzamy tylko, jeśli nie jesteśmy przytuleni do lewej ściany mapy (x=0)
 		// To zapobiega błędowi "uint8 overflow" (0 - 1 = 255)
 		if x > 0 {
-			if isPath(bState.Board.Tiles[x-1][currentY].TextureID) {
+			if isPath(bState.Board.tiles[x-1][currentY].textureID) {
 				return true
 			}
 		}
 
 		// --- PRAWA KRAWĘDŹ (x+size) ---
 		if x+size < boardMaxX {
-			if isPath(bState.Board.Tiles[x+size][currentY].TextureID) {
+			if isPath(bState.Board.tiles[x+size][currentY].textureID) {
 				return true
 			}
 		}
@@ -227,14 +227,14 @@ func hasRoadAccess(x, y, size uint8, bState *battleState) bool {
 		// --- GÓRNA KRAWĘDŹ (y-1) ---
 		// Sprawdzamy tylko, jeśli nie jesteśmy na samej górze mapy (y=0)
 		if y > 0 {
-			if isPath(bState.Board.Tiles[currentX][y-1].TextureID) {
+			if isPath(bState.Board.tiles[currentX][y-1].textureID) {
 				return true
 			}
 		}
 
 		// --- DOLNA KRAWĘDŹ (y+size) ---
 		if y+size < boardMaxY {
-			if isPath(bState.Board.Tiles[currentX][y+size].TextureID) {
+			if isPath(bState.Board.tiles[currentX][y+size].textureID) {
 				return true
 			}
 		}
@@ -325,9 +325,9 @@ func magicShowerInRangeBox(positionX, positionY int8, bState *battleState) bool 
 	caster, found := bState.getUnitByID(unitID(casterID))
 	if found && isCursorOnBoard {
 		target := &combatTarget{
-			Unit:     nil,
-			Building: nil,
-			Tile:     &bState.Board.Tiles[positionX][positionY],
+			unit:     nil,
+			building: nil,
+			tile:     &bState.Board.tiles[positionX][positionY],
 		}
 
 		inRange = caster.calculateDistanceToTarget(target) <= caster.AttackRange
@@ -418,11 +418,11 @@ func validationBoxColor(tileX, tileY uint8, bState *battleState) rl.Color {
 	switch buildingType(bState.PendingCommand.CreateType) {
 	case buildingBridge:
 		isOnBoard, _ := isWithinBoard(tileX, tileY)
-		isValid = isOnBoard && isWater(bState.Board.Tiles[tileX][tileY].TextureID)
+		isValid = isOnBoard && isWater(bState.Board.tiles[tileX][tileY].textureID)
 
 	case buildingRoad:
 		canFit, _ := canFitBuilding(tileX, tileY, smallBuildingSize, smallBuildingSize, buildingType(bState.PendingCommand.CreateType), bState)
-		isValid = !isPath(bState.Board.Tiles[tileX][tileY].TextureID) && canFit
+		isValid = !isPath(bState.Board.tiles[tileX][tileY].textureID) && canFit
 
 	default:
 		isValid, _ = canFitBuilding(tileX, tileY, smallBuildingSize, smallBuildingSize, buildingType(bState.PendingCommand.CreateType), bState)

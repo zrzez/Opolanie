@@ -181,10 +181,10 @@ func isWalkable(board *boardData, x, y uint8) bool {
 // Obsługuje wyjątek: Krowa wchodzi do swojej Obory (punkt dojenia).
 // @todo: o ile pamiętam, to wypadałoby zmienić sygnturę z x,y uint8 na point.
 func isWalkableUnit(board *boardData, x, y uint8, mover *unit) bool {
-	currentTile := &board.Tiles[x][y]
+	currentTile := &board.tiles[x][y]
 
 	// 3. Flaga z loadera mapy (jeśli loader oznaczył coś jako nieprzechodnie ręcznie)
-	if currentTile.IsWalkable {
+	if currentTile.isWalkable {
 		return true
 	}
 
@@ -193,18 +193,18 @@ func isWalkableUnit(board *boardData, x, y uint8, mover *unit) bool {
 	// Oznacza to, eż mogę pozbyć się sprawdzenia „czy palisada w budowie”.
 	// @reminder: Po ogarnięciu obory będę mógł w ogóle pozbyć się zewnętrznego wyrażenia ponieważ
 	// każdy budynek prawidłowo ustawia currentTile.IsWalkable.
-	if currentTile.Building != nil {
+	if currentTile.building != nil {
 		// a. Krowa + obora (milking spot) - TYLKO jeden kafelek
 		// @reminder: w pierwowzorze lewy-dolny kafelek był przechodni w każdym budynku.
 		// Zgaduję, że to się wywali niedługo ponieważ lewy dolny róg budynków będzie
 		// normalnie przechodni.
 		if mover != nil && mover.Type == unitCow &&
-			currentTile.Building.Type == buildingBarn &&
-			currentTile.Building.Owner == mover.Owner {
+			currentTile.building.Type == buildingBarn &&
+			currentTile.building.Owner == mover.Owner {
 
-			mx, my, ok := currentTile.Building.calculateMilkingSpot()
+			mx, my, ok := currentTile.building.calculateMilkingSpot()
 			if ok && x == mx && y == my {
-				return !isWaterOrObstacle(currentTile.TextureID)
+				return !isWaterOrObstacle(currentTile.textureID)
 			}
 		}
 
@@ -234,25 +234,25 @@ func isWaterOrObstacle(spriteID uint16) bool {
 
 func calculateMoveCost(toX, toY int, board *boardData) float32 {
 	cost := float32(1.0)
-	currentTile := &board.Tiles[toX][toY]
+	currentTile := &board.tiles[toX][toY]
 
 	// Drogi ułatwiają ruch
-	if currentTile.TextureID >= spriteRoadStart && currentTile.TextureID <= spriteRoadEnd {
+	if currentTile.textureID >= spriteRoadStart && currentTile.textureID <= spriteRoadEnd {
 		cost *= 0.5
 	}
 
 	// Jednostki nie są przeszkodą, ale zniechęcamy do próby wejścia w nich
-	if currentTile.Unit != nil {
+	if currentTile.unit != nil {
 		cost *= 100
 	}
 
 	// Płonące kafelki powinny być unikane
-	if currentTile.IsBurning {
+	if currentTile.isBurning {
 		cost *= 90
 	}
 
 	// Jeśli kafelek jest nawiedzony, to unikamy
-	if currentTile.GhostEffect {
+	if currentTile.ghostEffect {
 		cost *= 100
 	}
 

@@ -21,19 +21,19 @@ import (
 func applyRoadProcessing(x, y uint8, board *boardData) {
 	var mask uint8
 
-	if y > 0 && isDirtRoad(board.Tiles[x][y-1].TextureID) {
+	if y > 0 && isDirtRoad(board.tiles[x][y-1].textureID) {
 		mask |= 1
 	}
 
-	if x < boardMaxX-1 && isDirtRoad(board.Tiles[x+1][y].TextureID) {
+	if x < boardMaxX-1 && isDirtRoad(board.tiles[x+1][y].textureID) {
 		mask |= 2
 	}
 
-	if y < boardMaxY-1 && isDirtRoad(board.Tiles[x][y+1].TextureID) {
+	if y < boardMaxY-1 && isDirtRoad(board.tiles[x][y+1].textureID) {
 		mask |= 4
 	}
 
-	if x > 0 && isDirtRoad(board.Tiles[x-1][y].TextureID) {
+	if x > 0 && isDirtRoad(board.tiles[x-1][y].textureID) {
 		mask |= 8
 	}
 
@@ -74,7 +74,7 @@ func applyRoadProcessing(x, y uint8, board *boardData) {
 		finalSprite = spriteRoadLRUD // lewo-prawo-góra-doł
 	}
 
-	board.Tiles[x][y].TextureID = finalSprite
+	board.tiles[x][y].textureID = finalSprite
 }
 
 func refreshRoadTile(x, y int, board *boardData) {
@@ -82,7 +82,7 @@ func refreshRoadTile(x, y int, board *boardData) {
 		return
 	}
 
-	if isDirtRoad(board.Tiles[x][y].TextureID) {
+	if isDirtRoad(board.tiles[x][y].textureID) {
 		applyRoadProcessing(uint8(x), uint8(y), board)
 	}
 }
@@ -90,19 +90,19 @@ func refreshRoadTile(x, y int, board *boardData) {
 func applyPalisadeProcessing(x, y uint8, board *boardData) {
 	var mask uint8
 
-	if y > 0 && isPalisade(board.Tiles[x][y-1].TextureID) {
+	if y > 0 && isPalisade(board.tiles[x][y-1].textureID) {
 		mask |= 1
 	}
 
-	if x < boardMaxX-1 && isPalisade(board.Tiles[x+1][y].TextureID) {
+	if x < boardMaxX-1 && isPalisade(board.tiles[x+1][y].textureID) {
 		mask |= 2
 	}
 
-	if y < boardMaxY-1 && isPalisade(board.Tiles[x][y+1].TextureID) {
+	if y < boardMaxY-1 && isPalisade(board.tiles[x][y+1].textureID) {
 		mask |= 4
 	}
 
-	if x > 0 && isPalisade(board.Tiles[x-1][y].TextureID) {
+	if x > 0 && isPalisade(board.tiles[x-1][y].textureID) {
 		mask |= 8
 	}
 
@@ -134,7 +134,7 @@ func applyPalisadeProcessing(x, y uint8, board *boardData) {
 		newID = spritePalisadeStart + 10 // 276
 	}
 
-	board.Tiles[x][y].TextureID = newID
+	board.tiles[x][y].textureID = newID
 }
 
 func processMapTiles(bState *battleState) {
@@ -143,13 +143,13 @@ func processMapTiles(bState *battleState) {
 
 	for x := uint8(0); x < boardMaxX; x++ {
 		for y := uint8(0); y < boardMaxY; y++ {
-			snapshot[x][y] = bState.Board.Tiles[x][y].TextureID
+			snapshot[x][y] = bState.Board.tiles[x][y].textureID
 		}
 	}
 
 	for y := uint8(0); y < boardMaxY; y++ {
 		for x := uint8(0); x < boardMaxX; x++ {
-			id := bState.Board.Tiles[x][y].TextureID
+			id := bState.Board.tiles[x][y].textureID
 
 			switch {
 			case isDirtRoad(id):
@@ -168,7 +168,7 @@ func processMapTiles(bState *battleState) {
 }
 
 func applyWaterProcessing(x, y uint8, board *boardData, snapshot [boardMaxX][boardMaxY]uint16) {
-	currentTile := board.Tiles[x][y].TextureID
+	currentTile := board.tiles[x][y].textureID
 	if !isWater(currentTile) {
 		return
 	}
@@ -244,25 +244,25 @@ func applyWaterProcessing(x, y uint8, board *boardData, snapshot [boardMaxX][boa
 		newID = 999 // @todo: ten przypadek powinien być ręcznie usunięty z każdej mapy
 	}
 
-	board.Tiles[x][y].TextureID = newID
+	board.tiles[x][y].textureID = newID
 }
 
 func calculateWaterTileID(x, y uint8, board *boardData) uint16 {
 	var mask uint8
 
-	if isWaterOrBridgeForMasking(board.Tiles[x][y-1].TextureID) {
+	if isWaterOrBridgeForMasking(board.tiles[x][y-1].textureID) {
 		mask |= 1
 	}
 
-	if x < boardMaxX-1 && isWaterOrBridgeForMasking(board.Tiles[x+1][y].TextureID) {
+	if x < boardMaxX-1 && isWaterOrBridgeForMasking(board.tiles[x+1][y].textureID) {
 		mask |= 2
 	}
 
-	if y < boardMaxY-1 && isWaterOrBridgeForMasking(board.Tiles[x][y+1].TextureID) {
+	if y < boardMaxY-1 && isWaterOrBridgeForMasking(board.tiles[x][y+1].textureID) {
 		mask |= 4
 	}
 
-	if isWaterOrBridgeForMasking(board.Tiles[x-1][y].TextureID) {
+	if isWaterOrBridgeForMasking(board.tiles[x-1][y].textureID) {
 		mask |= 8
 	}
 
@@ -300,19 +300,19 @@ func calculateWaterTileID(x, y uint8, board *boardData) uint16 {
 	case 15:
 		newID = spriteWaterStart + uint16(8)
 		// Sprawdzenie narożników (diagonale)
-		if x > 0 && y > 0 && isLandOrOther(board.Tiles[x-1][y-1].TextureID) {
+		if x > 0 && y > 0 && isLandOrOther(board.tiles[x-1][y-1].textureID) {
 			newID = spriteWaterStart + uint16(9)
 		}
 
-		if x < boardMaxX-1 && y > 0 && isLandOrOther(board.Tiles[x+1][y-1].TextureID) {
+		if x < boardMaxX-1 && y > 0 && isLandOrOther(board.tiles[x+1][y-1].textureID) {
 			newID = spriteWaterStart + uint16(10)
 		}
 
-		if x < boardMaxX-1 && y < boardMaxY-1 && isLandOrOther(board.Tiles[x+1][y+1].TextureID) {
+		if x < boardMaxX-1 && y < boardMaxY-1 && isLandOrOther(board.tiles[x+1][y+1].textureID) {
 			newID = spriteWaterStart + uint16(11)
 		}
 
-		if x > 0 && y < boardMaxY-1 && isLandOrOther(board.Tiles[x-1][y+1].TextureID) {
+		if x > 0 && y < boardMaxY-1 && isLandOrOther(board.tiles[x-1][y+1].textureID) {
 			newID = spriteWaterStart + uint16(12)
 		}
 	case 2:
@@ -507,8 +507,8 @@ func drawBuildingInterface(bld *building, bState *battleState) {
 		Height: float32(heightTiles) * float32(tileHeight),
 	}
 
-	isBuildingSelected := bState.CurrentSelection.Selection.Kind == targetBuilding &&
-		bState.CurrentSelection.Selection.ID == uint(bld.ID)
+	isBuildingSelected := bState.CurrentSelection.selection.Kind == targetBuilding &&
+		bState.CurrentSelection.selection.ID == uint(bld.ID)
 	// Jeśli zaznaczymy budynek to trzeba narysować ramkę, aby gracz wiedział
 	// który obiekt został wybrany.
 	if isBuildingSelected {
@@ -737,8 +737,8 @@ func drawUnitInterface(renderUnit *unit, bState *battleState) {
 	screenY := int32(renderUnit.Y) * int32(tileHeight)
 
 	isUnitSelected := renderUnit.IsSelected ||
-		(bState.CurrentSelection.Selection.Kind == targetUnit &&
-			bState.CurrentSelection.Selection.ID == uint(renderUnit.ID))
+		(bState.CurrentSelection.selection.Kind == targetUnit &&
+			bState.CurrentSelection.selection.ID == uint(renderUnit.ID))
 
 	if isUnitSelected {
 		drawUnitSelectionFrame(renderUnit, bState)
@@ -831,8 +831,8 @@ func getCameraWorldViewRect(camera rl.Camera2D, virtualScreenWidth, virtualScree
 func drawSoil(startX, startY, endX, endY uint8, bState *battleState, pState *programState) {
 	for yAxis := startY; yAxis < endY; yAxis++ {
 		for xAxis := startX; xAxis < endX; xAxis++ {
-			currentTile := &bState.Board.Tiles[xAxis][yAxis]
-			texID := currentTile.TextureID
+			currentTile := &bState.Board.tiles[xAxis][yAxis]
+			texID := currentTile.textureID
 			xPos := float32(xAxis) * float32(tileWidth)
 			yPos := float32(yAxis) * float32(tileHeight)
 
@@ -842,9 +842,9 @@ func drawSoil(startX, startY, endX, endY uint8, bState *battleState, pState *pro
 				continue
 			}
 
-			if currentTile.IsGrazed {
+			if currentTile.isGrazed {
 				drawSprite(pState.Assets, texID, xPos, yPos, colorNone)
-				drawSprite(pState.Assets, uint16(currentTile.GrazedOverlayID), xPos, yPos, colorNone)
+				drawSprite(pState.Assets, uint16(currentTile.grazedOverlayID), xPos, yPos, colorNone)
 
 				continue
 			}
@@ -913,7 +913,7 @@ func drawBuilding(startY, endY uint8, bState *battleState, ps *programState) {
 		for _, currentTile := range bld.OccupiedTiles {
 			// Rysujemy tylko te, które są w widocznym zasięgu kamery (oś Y)
 			if currentTile.Y >= startY && currentTile.Y < endY {
-				id := bState.Board.Tiles[currentTile.X][currentTile.Y].TextureID
+				id := bState.Board.tiles[currentTile.X][currentTile.Y].textureID
 				if isBuildingTerrain(id) {
 					finalID := id
 					if flagID, ok := flagAnimationMap[uint8(id)]; ok && (bState.FireAnimationFrame+uint16(currentTile.X)+uint16(currentTile.Y))%2 == 1 {
@@ -929,7 +929,7 @@ func drawBuilding(startY, endY uint8, bState *battleState, ps *programState) {
 func drawPalisade(startX, startY, endX, endY uint8, bState *battleState, ps *programState) {
 	for yAxis := startY; yAxis < endY; yAxis++ {
 		for xAxis := startX; xAxis < endX; xAxis++ {
-			textureID := bState.Board.Tiles[xAxis][yAxis].TextureID
+			textureID := bState.Board.tiles[xAxis][yAxis].textureID
 			if isPalisade(textureID) {
 				drawSprite(ps.Assets, textureID, float32(xAxis)*float32(tileWidth), float32(yAxis)*float32(tileHeight), colorNone)
 			}
@@ -940,7 +940,7 @@ func drawPalisade(startX, startY, endX, endY uint8, bState *battleState, ps *pro
 func drawDryEarth(startX, startY, endX, endY uint8, bState *battleState, ps *programState) {
 	for y := startY; y < endY; y++ {
 		for x := startX; x < endX; x++ {
-			textureID := bState.Board.Tiles[x][y].TextureID
+			textureID := bState.Board.tiles[x][y].textureID
 			if isDryEarth(textureID) {
 				drawSprite(ps.Assets, textureID, float32(x)*float32(tileWidth), float32(y)*float32(tileHeight), colorNone)
 			}
@@ -964,11 +964,11 @@ func drawCorpsesUnitsTrees(startX, startY, endX, endY uint8, bState *battleState
 		yPos := float32(boardRow) * float32(tileHeight)
 
 		for x := startX; x < endX; x++ {
-			currentTile := &bState.Board.Tiles[x][boardRow]
+			currentTile := &bState.Board.tiles[x][boardRow]
 			xPos := float32(x) * float32(tileWidth)
 
-			if currentTile.hasAsh && currentTile.AshIntensity > 0.01 {
-				alphaFactor := currentTile.AshIntensity
+			if currentTile.hasAsh && currentTile.ashIntensity > 0.01 {
+				alphaFactor := currentTile.ashIntensity
 				tint := rl.Fade(rl.White, alphaFactor)
 
 				drawSpriteEx(spriteAsh00, xPos, yPos, colorNone, tint, pState)
@@ -978,17 +978,17 @@ func drawCorpsesUnitsTrees(startX, startY, endX, endY uint8, bState *battleState
 		drawUnits(boardRow, startX, endX, bState, pState)
 
 		for x := startX; x < endX; x++ {
-			currentTile := &bState.Board.Tiles[x][boardRow]
+			currentTile := &bState.Board.tiles[x][boardRow]
 			xPos := float32(x) * float32(tileWidth)
 
 			// Płonące kafelki
-			if currentTile.IsBurning {
+			if currentTile.isBurning {
 				frame := (bState.FireAnimationFrame + uint16(x+boardRow)) % 4
-				drawSprite(pState.Assets, currentTile.BurnOverlayID+frame, xPos, yPos, colorNone)
+				drawSprite(pState.Assets, currentTile.burnOverlayID+frame, xPos, yPos, colorNone)
 
 			}
 			// Duchy
-			if currentTile.GhostEffect {
+			if currentTile.ghostEffect {
 				phase1 := float64(x)*31 + float64(boardRow)*17
 				phase2 := float64(x)*43 + float64(boardRow)*59
 
@@ -1034,7 +1034,7 @@ func drawCorpses(y, startX, endX uint8, bState *battleState, ps *programState) {
 
 func drawTrees(boardRow, startX, endX uint8, bState *battleState, pState *programState) {
 	for boardColumn := startX; boardColumn < endX; boardColumn++ {
-		currentTile := &bState.Board.Tiles[boardColumn][boardRow]
+		currentTile := &bState.Board.tiles[boardColumn][boardRow]
 
 		// jeśli nie jest drzewem to pomijamy
 		if currentTile.treeState == noTree {
@@ -1058,12 +1058,12 @@ func drawStandingTree(boardColumn, boardRow uint8, t *tile, bState *battleState,
 	drawX := float32(boardColumn) * float32(tileWidth)
 	drawY := float32(boardRow) * float32(tileHeight)
 
-	if !t.IsBurnt {
+	if !t.isBurnt {
 		drawX -= treeOffsetX
 	}
 
 	// 1. Pień
-	drawSprite(ps.Assets, t.TextureID, drawX, drawY, colorNone)
+	drawSprite(ps.Assets, t.textureID, drawX, drawY, colorNone)
 
 	// 2. Korona
 	if boardRow > 0 {
@@ -1071,16 +1071,16 @@ func drawStandingTree(boardColumn, boardRow uint8, t *tile, bState *battleState,
 
 		var crownID uint16
 
-		if t.IsBurnt {
-			crownID = t.TextureID + burntTreeCrownTextureOffset
+		if t.isBurnt {
+			crownID = t.textureID + burntTreeCrownTextureOffset
 		} else {
-			crownID = t.TextureID + treeCrownTextureOffset
+			crownID = t.textureID + treeCrownTextureOffset
 		}
 
 		drawSprite(ps.Assets, crownID, drawX, crownY, colorNone)
 
 		// 3. Uruchomienie ognia
-		if t.IsBurning {
+		if t.isBurning {
 			frame := (bState.FireAnimationFrame + uint16(boardColumn+boardRow)) % 4
 			drawSprite(ps.Assets, spriteFire00+frame, drawX+treeOffsetX, crownY, colorNone)
 		}
@@ -1093,7 +1093,7 @@ func drawLeaningTree(boardColumn, boardRow uint8, currentTile *tile, pState *pro
 
 	var baseStump uint16
 
-	if currentTile.IsBurnt {
+	if currentTile.isBurnt {
 		baseStump = spriteBurntLeaningTreeStump
 	} else {
 		baseStump = spriteDryLeaningTreeStump
@@ -1114,13 +1114,13 @@ func drawFallingOrFallenTree(boardColumn, boardRow uint8, t *tile, ps *programSt
 	// i wyłącznie upadające drzewa
 	switch t.treeState {
 	case treeFalling:
-		if t.IsBurnt {
+		if t.isBurnt {
 			stumpID = spriteBurntFallingTreeStump
 		} else {
 			stumpID = spriteDryFallingStump
 		}
 	case treeImpact, treeFell:
-		if t.IsBurnt {
+		if t.isBurnt {
 			stumpID = spriteBurntFallenTreeStump
 		} else {
 			stumpID = spriteDryFallenTreeStump
@@ -1410,7 +1410,7 @@ func drawEffectsAndInterfaces(startX, startY, endX, endY uint8, bState *battleSt
 func drawHealingShrines(bState *battleState, pState *programState) {
 	// Kapliczka leczenia (stare 282/283)
 	for _, shrine := range bState.HealingShrines {
-		currentTile := &bState.Board.Tiles[shrine.X][shrine.Y]
+		currentTile := &bState.Board.tiles[shrine.X][shrine.Y]
 		xPos := float32(shrine.X) * float32(tileWidth)
 		yPos := float32(shrine.Y) * float32(tileHeight)
 		frame := (bState.WaterAnimationFrame + uint16(shrine.X+shrine.Y)) % 2 //nolint:mnd
@@ -1418,7 +1418,7 @@ func drawHealingShrines(bState *battleState, pState *programState) {
 
 		var tint rl.Color
 
-		if currentTile.Unit != nil && currentTile.Unit.HP < currentTile.Unit.MaxHP {
+		if currentTile.unit != nil && currentTile.unit.HP < currentTile.unit.MaxHP {
 			tint = rl.White
 		} else {
 			tint = rl.Fade(rl.White, 0.7)
