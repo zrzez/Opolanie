@@ -175,7 +175,7 @@ func TestUnit_performRangedAttack(t *testing.T) {
 			u.AllowFriendlyFire = tt.friendlyFire
 			enemy := newTestUnit(2, unitArcher, 9, 5, testAIPlayer)
 
-			proj := u.performRangedAttack(&combatTarget{unit: enemy}, u.Damage, testHumanPlayer, testAIPlayer)
+			proj := u.performRangedAttack(&combatTarget{unit: enemy}, u.Damage)
 
 			if (proj != nil) != tt.wantProj {
 				t.Fatalf("projectile spawned = %v, want %v", proj != nil, tt.wantProj)
@@ -202,7 +202,7 @@ func TestUnit_performRangedAttack(t *testing.T) {
 	t.Run("empty target yields nothing", func(t *testing.T) {
 		u := newTestUnit(1, unitArcher, 5, 5, testHumanPlayer)
 
-		if u.performRangedAttack(&combatTarget{}, 5, testHumanPlayer, testAIPlayer) != nil {
+		if u.performRangedAttack(&combatTarget{}, 5) != nil {
 			t.Error("no projectile expected for an empty target")
 		}
 	})
@@ -214,7 +214,7 @@ func TestUnit_performMeleeAttack(t *testing.T) {
 		u := newTestUnit(1, unitSwordsman, 5, 5, testHumanPlayer)
 		enemy := newTestUnit(2, unitArcher, 6, 5, testAIPlayer)
 
-		u.performMeleeAttack(&combatTarget{unit: enemy}, 7, testHumanPlayer, testAIPlayer, bState)
+		u.performMeleeAttack(&combatTarget{unit: enemy}, 7, bState)
 
 		if enemy.HP != enemy.MaxHP-(7-enemy.Armor) {
 			t.Errorf("enemy HP = %d", enemy.HP)
@@ -230,7 +230,7 @@ func TestUnit_performMeleeAttack(t *testing.T) {
 		u := newTestUnit(1, unitSwordsman, 5, 5, testAIPlayer)
 		bld := newTestBuilding(1, buildingBarn, point{X: 7, Y: 5}, testHumanPlayer)
 
-		u.performMeleeAttack(&combatTarget{building: bld}, 7, testHumanPlayer, testAIPlayer, bState)
+		u.performMeleeAttack(&combatTarget{building: bld}, 7, bState)
 
 		if bld.AccumulatedDamage != 7 || bld.HP != bld.MaxHP {
 			t.Errorf("AccumulatedDamage/HP = %d/%d, want 7/%d", bld.AccumulatedDamage, bld.HP, bld.MaxHP)
@@ -246,7 +246,7 @@ func TestUnit_performMeleeAttack(t *testing.T) {
 		u := newTestUnit(1, unitSwordsman, 5, 5, testHumanPlayer)
 		bld := newTestBuilding(1, buildingBarn, point{X: 7, Y: 5}, testAIPlayer)
 
-		u.performMeleeAttack(&combatTarget{building: bld}, 7, testHumanPlayer, testAIPlayer, bState)
+		u.performMeleeAttack(&combatTarget{building: bld}, 7, bState)
 
 		if u.Experience != 0 {
 			t.Errorf("Experience = %d, want 0", u.Experience)
@@ -259,7 +259,7 @@ func TestUnit_performMeleeAttack(t *testing.T) {
 		makeStandingTree(tree, true)
 		u := newTestUnit(1, unitAxeman, 6, 5, testHumanPlayer)
 
-		u.performMeleeAttack(&combatTarget{tile: tree}, 7, testHumanPlayer, testAIPlayer, bState)
+		u.performMeleeAttack(&combatTarget{tile: tree}, 7, bState)
 
 		if tree.treeCuts != 1 {
 			t.Errorf("treeCuts = %d, want 1", tree.treeCuts)
@@ -273,7 +273,7 @@ func TestUnit_performMeleeAttack(t *testing.T) {
 		corpse.Exists = false
 		corpse.HP = 3
 
-		u.performMeleeAttack(&combatTarget{unit: corpse, tile: &tile{}}, 7, testHumanPlayer, testAIPlayer, bState)
+		u.performMeleeAttack(&combatTarget{unit: corpse, tile: &tile{}}, 7, bState)
 
 		if corpse.HP != 3 {
 			t.Error("dead unit must not take damage")
@@ -373,10 +373,11 @@ func TestUnit_magicShower(t *testing.T) {
 		u := newTestUnit(1, unitPriest, 5, 5, testAIPlayer)
 		u.Mana = 50
 		u.MaxMana = 100
+		u.Target.Position = point{X: 20, Y: 20}
 		victim := newTestUnit(2, unitArcher, 20, 20, testHumanPlayer)
 		placeUnit(t, bState, victim)
 
-		projs := u.magicShower(&point{X: 20, Y: 20}, bState)
+		projs := u.magicShower(bState)
 
 		if len(projs) != 3 {
 			t.Fatalf("projectiles = %d, want 3", len(projs))
@@ -405,8 +406,9 @@ func TestUnit_magicShower(t *testing.T) {
 		bState := newTestBattleState()
 		u := newTestUnit(1, unitPriestess, 5, 5, testHumanPlayer)
 		u.Mana = 50
+		u.Target.Position = point{X: 20, Y: 20}
 
-		projs := u.magicShower(&point{X: 20, Y: 20}, bState)
+		projs := u.magicShower(bState)
 
 		if len(projs) != 3 || projs[0].Kind != missileLightning || projs[0].Damage != spellDamageLightningShower {
 			t.Errorf("projs = %+v", projs)
@@ -417,8 +419,9 @@ func TestUnit_magicShower(t *testing.T) {
 		bState := newTestBattleState()
 		u := newTestUnit(1, unitPriest, 5, 5, testHumanPlayer)
 		u.Mana = 50
+		u.Target.Position = point{X: 0, Y: 20}
 
-		projs := u.magicShower(&point{X: 0, Y: 20}, bState)
+		projs := u.magicShower(bState)
 
 		if len(projs) != 2 {
 			t.Errorf("projectiles = %d, want 2", len(projs))
@@ -429,8 +432,9 @@ func TestUnit_magicShower(t *testing.T) {
 		bState := newTestBattleState()
 		u := newTestUnit(1, unitPriest, 5, 5, testHumanPlayer)
 		u.Mana = 50
+		u.Target.Position = point{X: boardMaxX - 1, Y: 20}
 
-		projs := u.magicShower(&point{X: boardMaxX - 1, Y: 20}, bState)
+		projs := u.magicShower(bState)
 
 		if len(projs) != 2 {
 			t.Errorf("projectiles = %d, want 2", len(projs))
@@ -441,8 +445,9 @@ func TestUnit_magicShower(t *testing.T) {
 		bState := newTestBattleState()
 		u := newTestUnit(1, unitPriest, 5, 5, testHumanPlayer)
 		u.Mana = spellCostMagicShower - 1
+		u.Target.Position = point{X: 20, Y: 20}
 
-		if projs := u.magicShower(&point{X: 20, Y: 20}, bState); projs != nil {
+		if projs := u.magicShower(bState); projs != nil {
 			t.Errorf("expected nil, got %d projectiles", len(projs))
 		}
 
@@ -455,8 +460,9 @@ func TestUnit_magicShower(t *testing.T) {
 		bState := newTestBattleState()
 		u := newTestUnit(1, unitMage, 5, 5, testHumanPlayer)
 		u.Mana = 50
+		u.Target.Position = point{X: 20, Y: 20}
 
-		if projs := u.magicShower(&point{X: 20, Y: 20}, bState); projs != nil {
+		if projs := u.magicShower(bState); projs != nil {
 			t.Errorf("expected nil, got %d projectiles", len(projs))
 		}
 	})
