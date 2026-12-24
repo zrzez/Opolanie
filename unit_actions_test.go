@@ -38,8 +38,8 @@ func TestUnit_attack(t *testing.T) {
 
 		assertState(t, u, stateAttacking, cmdUAttack)
 
-		if u.Delay != 10 || u.AttackCooldown != 25 {
-			t.Errorf("Delay/Cooldown = %d/%d, want 10/25", u.Delay, u.AttackCooldown)
+		if u.Delay != 10 || u.actionRecovery != 25 {
+			t.Errorf("Delay/Cooldown = %d/%d, want 10/25", u.Delay, u.actionRecovery)
 		}
 
 		if len(bState.Projectiles) != 0 {
@@ -82,14 +82,14 @@ func TestUnit_attack(t *testing.T) {
 			t.Error("ranged attack must not deal instant damage")
 		}
 
-		if u.Delay != 12 || u.AttackCooldown != 65 {
-			t.Errorf("Delay/Cooldown = %d/%d, want 12/65", u.Delay, u.AttackCooldown)
+		if u.Delay != 12 || u.actionRecovery != 65 {
+			t.Errorf("Delay/Cooldown = %d/%d, want 12/65", u.Delay, u.actionRecovery)
 		}
 	})
 
 	t.Run("cooldown only turns towards target", func(t *testing.T) {
 		bState, u, enemy := newDuel(t, unitSwordsman, 1, 1)
-		u.AttackCooldown = 3
+		u.actionRecovery = 3
 
 		u.attack(bState)
 
@@ -473,7 +473,7 @@ func TestUnit_castMagicShower(t *testing.T) {
 		bState := newTestBattleState()
 		u := newTestUnit(1, unitPriest, 5, 5, testHumanPlayer)
 		u.Command = cmdUCastSpell
-		u.AttackCooldown = 4
+		u.actionRecovery = 4
 
 		u.castMagicShower(bState)
 		assertState(t, u, stateAttacking, cmdUCastSpell)
@@ -498,8 +498,8 @@ func TestUnit_castMagicShower(t *testing.T) {
 
 		assertState(t, u, stateIdle, cmdUIdle)
 
-		if u.AttackCooldown != 100 {
-			t.Errorf("AttackCooldown = %d, want 100 (ranged timings)", u.AttackCooldown)
+		if u.actionRecovery != 100 {
+			t.Errorf("AttackCooldown = %d, want 100 (ranged timings)", u.actionRecovery)
 		}
 	})
 
@@ -577,7 +577,7 @@ func TestUnit_castSpell(t *testing.T) {
 		u.Command = cmdUCastSpell
 		u.CurrentSpell = spellMagicShield
 		u.Mana = 100
-		u.AttackCooldown = 2
+		u.actionRecovery = 2
 
 		u.castSpell(0, bState)
 

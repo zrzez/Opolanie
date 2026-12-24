@@ -105,10 +105,14 @@ po spojrzeniu na sygnatury i zmiany w nazwach.
 
 
 */
-func (u *unit) handleAttackCooldown(currentTick uint16) {
+func (u *unit) handleActionRecovery(currentTick uint16) {
 	if currentTick%logicSpeedDivisor == 0 {
-		if u.AttackCooldown > 0 {
-			u.AttackCooldown--
+		if u.actionRecovery > 0 {
+			u.actionRecovery--
+		}
+
+		if u.moveRecovery > 0 {
+			u.moveRecovery--
 		}
 	}
 }
@@ -141,13 +145,34 @@ func (u *unit) handleWaitingToActiveTransition() {
 	}
 }
 
-func (u *unit) ensureDelayIsSet() {
-	if u.State == stateAttacking {
+func (u *unit) canActNow() bool {
+	return u.Delay == 0 && u.actionRecovery == 0
+}
+
+// canMoveNow informuje, czy jednostka może rozpocząć ruch.
+func (u *unit) canMoveNow() bool {
+	return u.moveRecovery == 0
+}
+
+// enterState jest jedynym punktem przejścia stanu jednostki nie będącej krową (je dodam później).
+func (u *unit) enterState(unitNewState unitState) {
+	if u.State == unitNewState {
 		return
 	}
-	if u.State != stateWaiting && u.State != stateIdle && u.State != stateWaitingForMilking && u.Delay == 0 {
-		fmt.Print("DUPA ZAPOMŁES USTAWIĆ DELAY!!!!\n")
+
+	u.State = unitNewState
+	u.setAnimationType()
+	u.AnimationCounter = 0
+	u.AnimationFrame = 0
+
+	switch unitNewState {
+	case stateAttacking, stateStealingCow, stateBuilding, stateRepairing, stateCastingSpell:
+		u.clearPath()
 		u.Delay = u.MaxDelay
+	case stateIdle:
+		u.clearPath()
+	case stateMoving, stateWaiting:
+		// Ruch się nie skończył więc nie robię u.clearPath()
 	}
 }
 
@@ -160,7 +185,9 @@ func (u *unit) determineActiveStateFromCommand() unitState {
 	case cmdUMove:
 		return stateMoving
 	case cmdUAttack:
-		return stateMoving
+		return stateAttacking
+	case cmdUStealCow:
+		return stateStealingCow
 	case cmdUGraze:
 		return stateGrazing
 	case cmdUBuild:
@@ -180,7 +207,7 @@ func (ut unitType) canDamagePalisades() bool {
 
 func (ct commandType) isInteraction() bool {
 	switch ct {
-	case cmdUAttack, cmdUBuild, cmdURepair, cmdBPlaceConstruction, cmdUCastSpell:
+	case cmdUAttack, cmdUBuild, cmdURepair, cmdBPlaceConstruction, cmdUCastSpell, cmdUStealCow:
 		return true
 	default:
 		return false
@@ -209,13 +236,16 @@ func (u *unit) prepareForNewCommand(cmdType commandType, target targetReference,
 	u.Target = target
 	u.Approach = approach
 
+	// Jawny rozkaz przerywa bieżącą czynność
+	// @todo: @reminder: tutaj może kryć się błąd oznaczony w u.teleport()
+	u.setRecovery(0, 0)
 	u.Delay = 0
+
 	u.facePoint(approach)
 }
 
 func (u *unit) setIdle() {
-	u.State = stateIdle
-	u.setAnimationType()
+	u.enterState(stateIdle)
 	u.Command = cmdUIdle
 	u.clearPath()
 	u.RetryAttempts = 0
@@ -292,48 +322,63 @@ func (u *unit) getProjectileManaCost() uint16 {
 	}
 }
 
-// @todo: @reminder: wróć i zastanów się, czy to rozdzielenie ma sens, bo wygląda
-// jak przekombinowane, zwykły przełącznik bez podfunkcji powinien też się sprawdzić.
-func (u *unit) setAttackTimings() {
-	if u.AttackRange > 1 {
-		u.setRangedTimings()
-	} else {
-		u.setMeleeTimings()
+// Atak bierze z attackInterval()
+type actionKind uint8
+
+const (
+	actRepair actionKind = iota
+	actBuild
+	actSteal
+	actCastShower
+	actTeleport
+)
+
+// Przerwy do rozpoczęcia ruchu po czynności
+const (
+	moveRecoveryAttack   uint = 40
+	moveRecoveryWork     uint = 40
+	moveRecoverySteal    uint = 40
+	moveRecoveryCast     uint = 40
+	moveRecoveryTeleport uint = 40
+)
+
+// Odstępny pomiędzy czynnościami innych niż atak. Ataki korzysta z attackInterval()
+const (
+	workInterval       uint = 25  // @reminder: budowa i naprawa działa
+	stealInterval      uint = 100 // @todo: nie sprawdzałem
+	castShowerInterval uint = 100 // @todo: można natychmiastowo rzucić kolejny czarodziejski czar, nie działa na moje oko
+	teleportInterval   uint = 100 // @todo: wydaje się nie działać.
+	// Mag może teleportować się dużo szybciej niż drwale przy workInterval = 100 pracują
+)
+
+// zwraca odstępny dla poszczególnych czynności.
+// delay, czas pomiędzy działaniami (naprawa-przerwa-naprawa), czas do ruchu (rzucenie czaru-ruch)
+func (u *unit) timingsFor(kind actionKind) (uint16, uint, uint) {
+	switch kind {
+	case actRepair, actBuild:
+		return 10, workInterval, moveRecoveryWork
+	case actSteal:
+		return 10, stealInterval, moveRecoverySteal
+	case actCastShower:
+		return 12, castShowerInterval, moveRecoveryCast
+	case actTeleport:
+		return 12, teleportInterval, moveRecoveryTeleport
+	default:
+		return 10, workInterval, moveRecoveryWork
 	}
-
-	/*
-	   // Nowy atak = start animacji od początku.
-
-	   	if u.Type == unitArcher {
-	   		u.updateArcherAttackAnimation()
-	   	}
-	*/
 }
 
-func (u *unit) setRangedTimings() {
-	u.Delay = 12
-
-	switch u.Type {
-	case unitCrossbowman:
-		u.AttackCooldown = 70
-	case unitMage, unitPriest, unitPriestess:
-		u.AttackCooldown = 100
-	default:
-		u.AttackCooldown = 65
-	}
+// Ustawia przerwy do powtórzenia czynności(actionRecovery)
+// i do rozpoczęcia ruchu (moveRecovery).
+func (u *unit) setRecovery(interval, moveLock uint) {
+	u.actionRecovery = interval
+	u.moveRecovery = moveLock
 }
 
-func (u *unit) setMeleeTimings() {
-	u.Delay = 10
-
-	switch u.Type {
-	case unitBear:
-		u.AttackCooldown = 35
-	case unitUnknown:
-		u.AttackCooldown = 15
-	default:
-		u.AttackCooldown = 25
-	}
+func (u *unit) setActionTimings(kind actionKind) {
+	postDelay, interval, moveLock := u.timingsFor(kind)
+	u.Delay = postDelay
+	u.setRecovery(interval, moveLock)
 }
 
 // To już chyba nie powinna być metoda jednostki. Nic jej do szczegółów pocisków.
@@ -399,7 +444,7 @@ func (u *unit) getAnimationType() animationType {
 		return animationIdle
 	case stateMoving:
 		return animationWalk
-	case stateAttacking, stateRepairing, stateBuilding, stateCastingSpell:
+	case stateAttacking, stateStealingCow, stateRepairing, stateBuilding, stateCastingSpell:
 		return animationFight
 	case stateGrazing: // @reminder: 02.08.2026 nie jestem pewien w tej chwili więc dam walkę
 		return animationFight
@@ -493,5 +538,27 @@ func (u *unit) facePoint(p point) {
 
 	if dx != 0 || dy != 0 {
 		u.applyDirection(dx, dy)
+	}
+}
+
+func (u *unit) attackInterval() uint {
+	switch u.Type {
+	case unitUnknown:
+		return 15
+	case unitAxeman, unitCommander, unitCow, unitShepherd, unitSwordsman:
+		return 25
+	case unitBear:
+		return 35
+	case unitArcher, unitSpearman:
+		return 65
+	case unitCrossbowman:
+		return 70
+	case unitMage, unitPriest, unitPriestess:
+		return 100
+	default:
+		// @nigdy nie potwinno się przytrafić
+		fmt.Println("AAAAAAAA attackInterval się popsuł")
+		// dobrze byłoby mieć tutaj panic
+		return 25
 	}
 }

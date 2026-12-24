@@ -101,7 +101,7 @@ func (u *unit) executeSuccessfulMove(x, y uint8, board *boardData) {
 }
 
 func (u *unit) waitForPathfindingBudget() {
-	u.State = stateWaiting
+	u.enterState(stateWaiting)
 	u.Delay = uint16(3 + rng.Intn(5))
 }
 
@@ -124,7 +124,7 @@ func (u *unit) moveAlongPath(board *boardData) {
 		u.executeSuccessfulMove(next.X, next.Y, board)
 	} else {
 		u.NoMoveTicks++
-		u.State = stateWaiting
+		u.enterState(stateWaiting)
 		u.Delay = 1
 	}
 }
@@ -151,7 +151,7 @@ func (u *unit) handlePathfindingFailure() {
 		u.setIdleWithReason("odnajdywanie drogi się wyłożyło na dobre")
 		u.RetryAttempts = 0
 	} else {
-		u.State = stateWaiting
+		u.enterState(stateWaiting)
 		u.Delay = uint16(40 + rng.Intn(20))
 		log.Printf("jednostka %d: odnajdywanie drogi zawiodło (podejście %d/%d)",
 			u.ID, u.RetryAttempts, maxPathfindingRetries)
@@ -261,9 +261,7 @@ func (u *unit) isAtTarget() bool {
 func (u *unit) move(pathfindingBudget int, bState *battleState) {
 	if u.Command == cmdUAttack {
 		if u.canAttackTargetFromCurrentPosition(bState) {
-			u.clearPath()
-			u.State = stateAttacking
-			// u.setAnimationType()
+			u.enterState(stateAttacking)
 
 			return
 		}
@@ -280,7 +278,7 @@ func (u *unit) move(pathfindingBudget int, bState *battleState) {
 	}
 
 	if u.isAtTarget() {
-		u.handleTargetReached(bState)
+		u.handleTargetReached()
 
 		return
 	}
@@ -292,8 +290,17 @@ func (u *unit) move(pathfindingBudget int, bState *battleState) {
 		return
 	}
 
-	// Mag się teleportuje jeżeli ma dostatecznie dużo many
-	if u.Type == unitMage && u.Mana >= spellCostTeleport {
+	// Krótka przerwa po działaniach (atak, kradzież, czarowanie) blokuje rozpoczęcie ruchu
+	// Jest to inny odstęp czasowy niż po ataku, krótszy.
+	if !u.canMoveNow() {
+		return
+	}
+
+	// Mag się teleportuje jeżeli ma dostatecznie dużo many
+	// @todo: @reminder: mag powinien sprawdzić, czy odległość
+	//        to mniej niż sześć i dopiero wtedy się teleportować.
+	//        Małe odległości → brak teleportu
+	if u.Type == unitMage && u.Mana >= spellCostTeleport && len(u.Path) > 6 {
 		u.teleport(bState)
 
 		return
@@ -308,7 +315,7 @@ func (u *unit) handleMovementTargetReached(bState *battleState) {
 	}
 	// @todo: ogarnij, czy nie powinienem Target.position zastąpić u.Approach
 	if u.State == stateMoving && u.X == u.Target.Position.X && u.Y == u.Target.Position.Y {
-		u.handleTargetReached(bState)
+		u.handleTargetReached()
 	}
 }
 
@@ -338,7 +345,7 @@ func (u *unit) teleport(bState *battleState) {
 	// Jeżeli nowe pole zawiodło, to czekamy
 	if !u.approachIsSafe(board) {
 		u.NoMoveTicks++
-		u.State = stateWaiting
+		u.enterState(stateWaiting)
 		u.Delay = 1
 
 		return
@@ -348,12 +355,13 @@ func (u *unit) teleport(bState *battleState) {
 		return
 	}
 
+	u.facePoint(u.Approach)
+
 	// usuwamy z planszy samego siebie
 	if board.tiles[u.X][u.Y].unit == u {
 		board.tiles[u.X][u.Y].unit = nil
 	}
 	// zmieniamy położenie na docelowe
-	u.facePoint(u.Approach)
 	u.X = u.Approach.X
 	u.Y = u.Approach.Y
 
@@ -363,10 +371,12 @@ func (u *unit) teleport(bState *battleState) {
 	// Ponieważ ruch mógł się nie udać, po udanym zakończeniu czyścimy
 	// liczniki związane z czekaniem i chodzeniem
 	u.resetMovementCounters()
-	u.Delay = u.MaxDelay
+	// @reminder: @todo: z jakiegoś powodu mogę natychmiast prześć z ataku do teleportu
+	// u.Delay = u.MaxDelay ↓↓↓ ustawia własne delay więc ta linijka bez sensu
+	u.setActionTimings(actTeleport)
 }
 
-// Sprawcza, czy mag może pojawić się na Approach:
+// Sprawdza, czy mag może pojawić się na Approach:
 // wolne, przechodnie, niepłonące, nienawiedzone.
 func (u *unit) approachIsSafe(board *boardData) bool {
 	if !u.canMoveTo(u.Approach.X, u.Approach.Y, board) {

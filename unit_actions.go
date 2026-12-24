@@ -22,31 +22,27 @@ func (u *unit) attack(bState *battleState) {
 		return
 	}
 
-	// 3. Sprawdzanie przerwy
-	if u.AttackCooldown > 0 {
-		u.faceTarget(target)
-		u.State = stateAttacking
-		u.setAnimationType()
-
-		// Obracamy jednostkę w stronę celu, żeby nie stała bokiem/tyłem
-		u.Delay = u.MaxDelay
-
-		return
-	}
-
 	// 4. Sprawdzanie zasięgu
 	if u.canAttackTarget(target) {
 		u.faceTarget(target)
-		u.State = stateAttacking
-		u.setAnimationType()
 
-		proj := u.performAttack(target, bState)
+		proj, ok := u.performAttack(target, bState)
+		if !ok {
+			// Brak many na czarodziejski pocisk - ataku nie było.
+			// @todo: @reminder: muszę zweryfikować
+			u.setIdleWithReason("nieudany atak stzrelecki (chyba brak many)")
+			return
+		}
+
+		u.enterState(stateAttacking)
+		u.Delay = 10
 
 		if proj != nil {
 			bState.Projectiles = append(bState.Projectiles, proj)
+			u.Delay = 12
 		}
 
-		u.setAttackTimings()
+		u.setRecovery(u.attackInterval(), moveRecoveryAttack)
 		u.handleTargetPostAttack(target)
 
 		return
@@ -61,30 +57,30 @@ func (u *unit) attack(bState *battleState) {
 
 	u.invalidatePathForRecalculation()
 
-	u.State = stateMoving
-	u.setAnimationType()
+	u.enterState(stateMoving)
 	u.Approach = whereToGo
 }
 
-func (u *unit) performAttack(target *combatTarget, bState *battleState) *projectile {
+// performAttack zwraca pocisk (nil dla wręcz) oraz czy atak się udał.
+func (u *unit) performAttack(target *combatTarget, bState *battleState) (*projectile, bool) {
 	if u.AttackRange > 1 {
 		return u.performRangedAttack(target, u.Damage)
 	}
 
 	u.performMeleeAttack(target, u.Damage, bState)
 
-	return nil
+	return nil, true
 }
 
-func (u *unit) performRangedAttack(target *combatTarget, damage uint16) *projectile {
+func (u *unit) performRangedAttack(target *combatTarget, damage uint16) (*projectile, bool) {
 	targetCoords, ok := u.getRangedTargetCoords(target)
 	if !ok {
-		return nil
+		return nil, false
 	}
 
 	// Mechanizm odejmowania many za rzucenie magicznego pocisku
 	if u.Type.isCaster() && !u.tryToDecreaseMana(u.getProjectileManaCost()) {
-		return nil
+		return nil, false // niewypał: brak many
 	}
 
 	projParams := projectileParameters{
@@ -102,7 +98,7 @@ func (u *unit) performRangedAttack(target *combatTarget, damage uint16) *project
 
 	handleGainExperience(u, target)
 
-	return proj
+	return proj, true
 }
 
 // @reminder: zdobywanie doświadczenia jest niezależne od wyniku ataku. Wykonał atak→gainExperience().
@@ -133,20 +129,24 @@ func (u *unit) build(targetBuilding *building, amount uint16) {
 //    inaczej jednostka nie będzie miała odpowiedniego wyglądu.
 // @todo: brakuje ustawienia uruchomienia (animacji) ataku przy rzucaniu czarów.
 func (u *unit) castSpell(pathfindingBudget int, bState *battleState) {
-	if u.AttackCooldown > 0 {
-		u.State = stateAttacking
-		u.setAnimationType()
-		u.Delay = 1
-
+	if !u.canActNow() {
 		return
 	}
 
 	switch u.CurrentSpell {
 	case spellMagicShield:
-		u.castMagicShield()
+		if u.castMagicShield() {
+			u.setIdleWithReason("czarodziejska tarcza rzucona")
+		} else {
+			u.Delay = u.MaxDelay
+		}
 
 	case spellMagicSight:
-		u.castMagicSight(bState.Board)
+		if u.castMagicSight(bState.Board) {
+			u.setIdleWithReason("wizja rzucona")
+		} else {
+			u.Delay = u.MaxDelay
+		}
 
 	case spellMagicShower:
 		if u.canAttackTargetFromCurrentPosition(bState) {
@@ -154,42 +154,42 @@ func (u *unit) castSpell(pathfindingBudget int, bState *battleState) {
 			if err == nil {
 				u.faceTarget(target)
 			}
-
-			u.State = stateCastingSpell
-			u.setAnimationType()
-			u.clearPath()
+			u.enterState(stateCastingSpell)
 			u.castMagicShower(bState)
 		} else {
-			u.State = stateMoving
-			u.setAnimationType()
+			u.enterState(stateMoving)
 			u.move(pathfindingBudget, bState)
-
-			return
 		}
 
 	case spellNone:
-	// Nigdy nie powinno się przytrafić
+		// Nigdy nie powinno się przytrafić
+		panic("castSpell, przypadek spellNone")
 
 	default:
 		// Nigdy nie powinno się przytafić
+		panic("castSpell, przypadek domyślny")
 	}
 }
 
 // @reminder: przechodzenie w idle powinno być inaczej załatwione.
-func (u *unit) castMagicShield() {
+func (u *unit) castMagicShield() bool {
 	// 0. Jeśli już jest magiczna tarcza, to nie można rzucić nowej
 	if u.hasMagicShield {
-		return
+		return false
 	}
 	// 1. Odejmujemy potrzebną manę
 	// @todo: sprawdź ile rzeczywiście kosztowała
-	if u.tryToDecreaseMana(spellCostMagicShield) {
-		// 2. aktywujemy efekt
-		u.hasMagicShield = true
-		// 3. Ustalamy ile ma trwać
-		// @todo: sprawdź ile rzeczywiście trwała
-		u.MagicShieldCooldown = spellDurationMagicShield
+	if !u.tryToDecreaseMana(spellCostMagicShield) {
+		return false
 	}
+
+	// 2. aktywujemy efekt
+	u.hasMagicShield = true
+	// 3. Ustalamy ile ma trwać
+	// @todo: sprawdź ile rzeczywiście trwała
+	u.MagicShieldCooldown = spellDurationMagicShield
+
+	return true
 }
 
 // magicShowerProjsBuffer jest buforem wielokrotnego użytku wyłącznie na potrzeby
@@ -266,29 +266,17 @@ func (u *unit) magicShower(bState *battleState) []*projectile {
 
 // @reminder: przechodzenie w idle powinno być inaczej załatwione.
 func (u *unit) castMagicShower(bState *battleState) {
-	if u.AttackCooldown > 0 {
-		u.State = stateAttacking
-		u.setAnimationType()
-		u.Delay = 1
-
-		return
-	}
-
 	// Czarodziejski deszcz pada na trzy wybrane kafelki na planszy.
 	// Celem jest wybrana przez gracza pozycja a nie budynki lub jednostki.
-	// @reminer: powinienem to usunąć, bo u.magicShower „samo wie”, co jest celem.
-	//target := &u.Target.Position
 	newProjs := u.magicShower(bState)
 
 	if len(newProjs) > 0 {
-		u.setRangedTimings()
+		u.setActionTimings(actCastShower)
 		u.setIdleWithReason("czar rzucony")
 
 		bState.Projectiles = append(bState.Projectiles, newProjs...)
 	} else {
-		u.State = stateIdle
-		u.setAnimationType()
-		u.Command = cmdUIdle
+		u.setIdleWithReason("nieudane rzucenie czarodziejskiego deszczu")
 	}
 }
 
@@ -298,7 +286,7 @@ func (u *unit) castMagicShower(bState *battleState) {
 //             jedynie li uchwyceniu zamiaru oraz opisu, co czar ma docelowo robić.
 // @todo: ogarnij tę metodę.
 // @reminder: przechodzenie w idle powinno być inaczej załatwione.
-func (u *unit) castMagicSight(board *boardData) {
+func (u *unit) castMagicSight(board *boardData) bool {
 	if u.Mana >= spellCostMagicSight {
 		u.Mana -= spellCostMagicSight
 
@@ -314,6 +302,9 @@ func (u *unit) castMagicSight(board *boardData) {
 			}
 		}
 	}
+
+	// @reminder: nie ma sensu, ale ucisza błąd kompilacji
+	return true
 }
 
 // Metoda ta służy pastuchom (unitShepherd) do kradzieży wrogich krów.
@@ -369,5 +360,5 @@ func (u *unit) stealCow(bState *battleState) {
 
 	// Udało się więc pastuch wykonał rozkaz, zerujemy
 	u.setIdleWithReason("Krowa skradziona")
-	u.setAttackTimings()
+	u.setActionTimings(actSteal)
 }

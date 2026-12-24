@@ -69,6 +69,7 @@ const (
 	stateWaiting                            // oczekiwanie, jeżeli przytkana jest droga
 	stateMilking                            // dojenie krowy
 	stateWaitingForMilking                  // krowa czeka grzecznie na dojenie
+	stateStealingCow                        // kradzież krowy, tylko dla pastuchów
 )
 
 type animationType uint8
@@ -133,8 +134,10 @@ type unit struct {
 	Facing   uint16 // kierunek Direction+1 w którym patrzy jednostka, pewnie wywalę, bo Direction jest podobne
 
 	State          unitState // Obecne usposobienie jednostki (bezczynność, ruch, napaść itd.)
-	Delay          uint16    // Bieżące opóźnienie jednostki przy chodzeniu
-	AttackCooldown uint      // Opóźnienie przy ataku
+	Delay          uint16    // Bieżące opóźnienie jednostki przy chodzeniu; zarazem zegar klatki animacji.
+	actionRecovery uint      // Przerwa do kolejnej czynności na bazie ataku (naprawa, czarowanie itd). Nie blokuje ruchu.
+	moveRecovery   uint      // Krótka przerwa po czynności do rozpoczęcia ruchu; niezależna od actionRecovery.
+	// ↑↑↑↑ @reminder: w zamyślnie ma to umożliwić lepszą kontrolę nad czasem potrzebny do ataku po ruchu i ruchu po ataku
 
 	// Obieranie ścieżki
 	Path          []point // Bieżąca ścieżka

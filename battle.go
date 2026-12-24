@@ -564,7 +564,7 @@ func (bState *battleState) updateUnit(u *unit) {
 
 	pathfindingBudget := bState.PathfindingBudget
 
-	u.handleAttackCooldown(bState.GlobalFrameCounter)
+	u.handleActionRecovery(bState.GlobalFrameCounter)
 
 	// 1. Opóźnienie dla wszystkich rodzajów jednostek. Przy > 0 jednostka czeka
 	if u.handleDelay(bState.GlobalFrameCounter) {
@@ -578,16 +578,8 @@ func (bState *battleState) updateUnit(u *unit) {
 		u.handleMovementTargetReached(bState)
 	}
 
-	// @reminder: pracuję nad tym 13.12.2026
-	// Jeżeli wszystko dobrze zrobię, to będzie można usunąć ten blok
-	// // @reminder: sprawdzam, czy to ruszy krowy
-	// if u.Type == unitCow && u.Command == cmdUGraze {
-	// 	u.grazeCowPhase(pathfindingBudget, bState)
-	// }
-
 	// 3. Wykon rozkazów
 	u.executeCommandAction(pathfindingBudget, bState)
-	u.ensureDelayIsSet()
 }
 
 func updateWounds(u *unit) {

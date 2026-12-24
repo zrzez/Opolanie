@@ -55,8 +55,7 @@ func (u *unit) addUnitCommand(cmd *command, bState *battleState) {
 func (u *unit) setIdleWithReason(reason string) {
 	fmt.Println(reason)
 
-	u.State = stateIdle
-	u.setAnimationType()
+	u.enterState(stateIdle)
 	u.Command = cmdUIdle
 	u.clearPath()
 	u.AllowFriendlyFire = false
@@ -70,40 +69,41 @@ func (u *unit) setIdleWithReason(reason string) {
 // @reminder: @todo: ustawianie rodzaju uruchomienia w tym miejscu nie jest
 // najlepszym pomysłem. Przez to muszę polować na u.AnimationType w różnych
 // miejscach zamiast mieć jedno łatwe w utrzymaniu skupisko.
+// @todo: muszę sobie przypomnieć i zapisać czemu mam w ogóle command.isInteraction.
+//         kompletnie zapomniałem co to robi i, czy muszę „to utrzymywać” dodając nowe
+//         rozkazy.
 func (u *unit) applyCommandState(command commandType, needsMovement bool) {
 	if needsMovement && command.isInteraction() {
-		u.State = stateMoving
-		u.setAnimationType()
+		u.enterState(stateMoving)
 
 		return
 	}
 
 	switch command {
-	case cmdUAttack, cmdUStealCow:
-		u.State = stateAttacking
-		u.setAnimationType()
-		u.AnimationCounter = 0
+	case cmdUAttack:
+		u.enterState(stateAttacking)
+	case cmdUStealCow:
+		u.enterState(stateStealingCow)
 	case cmdUMove, cmdUFlee:
-		u.State = stateMoving
-		u.setAnimationType()
+		u.enterState(stateMoving)
 	case cmdUStop:
-		u.State = stateIdle
-		u.setAnimationType()
+		u.enterState(stateIdle)
 		u.Command = cmdUIdle
 	case cmdUCastSpell:
-		u.State = stateCastingSpell
-		u.setAnimationType()
-		u.AnimationCounter = 0
+		u.enterState(stateCastingSpell)
 	case cmdUGraze:
+		// @reminder: krów jeszcze nie ruszam.
 		u.State = stateGrazing
+		u.setAnimationType()
+		u.Delay = u.MaxDelay
 	case cmdUBuild:
-		u.State = stateBuilding
+		u.enterState(stateBuilding)
 	case cmdURepair:
-		u.State = stateRepairing
+		u.enterState(stateRepairing)
 	case cmdBMilking:
-		u.State = stateMilking
+		// u.State = stateMilking
 	default:
-		panic("coś poszło pieruńsko źle w applyCommandState")
+		u.setIdleWithReason("nieobsługiwany rozkaz w applyCommandState")
 	}
 }
 
@@ -122,17 +122,14 @@ func (u *unit) executeStandardUnitCommand(pathfindingBudget int, bState *battleS
 		u.move(pathfindingBudget, bState)
 	case cmdUAttack:
 		if u.canAttackTargetFromCurrentPosition(bState) {
-			u.State = stateAttacking
-			u.setAnimationType()
-			u.clearPath()
+			u.enterState(stateAttacking)
 
-			if u.Delay == 0 && u.AttackCooldown == 0 {
+			if u.canActNow() {
 				u.attack(bState)
 			}
 
 		} else {
-			u.State = stateMoving
-			u.setAnimationType()
+			u.enterState(stateMoving)
 
 			if approach, err := u.findApproachTileForTarget(u.Target, bState); err == nil {
 				u.Approach = approach
@@ -150,20 +147,15 @@ func (u *unit) executeStandardUnitCommand(pathfindingBudget int, bState *battleS
 	case cmdUIdle, cmdUStop:
 		u.actOnIdle(bState)
 	case cmdUStealCow:
-		// Sprawdzam, czy dochodzi do tego miejsca.
-		// u.stealCow
-		fmt.Println("KRADZIEJ! KRADZIEJ!")
 		if u.canAttackTargetFromCurrentPosition(bState) {
-			u.State = stateAttacking
-			u.setAnimationType()
-			u.clearPath()
+			u.enterState(stateStealingCow)
 
-			if u.Delay == 0 && u.AttackCooldown == 0 {
+			if u.canActNow() {
 				u.stealCow(bState)
 			}
+
 		} else {
-			u.State = stateMoving
-			u.setAnimationType()
+			u.enterState(stateMoving)
 
 			if approach, err := u.findApproachTileForTarget(u.Target, bState); err == nil {
 				u.Approach = approach
@@ -174,44 +166,40 @@ func (u *unit) executeStandardUnitCommand(pathfindingBudget int, bState *battleS
 		}
 
 	default:
-		panic("coś poszło pieruńsko źle w executeStandardUnitCommand")
+		u.setIdleWithReason("nieobsługiwany rozkaz w executeStandardUnitCommand")
 	}
 }
 
 func (u *unit) handleWorkCommand(pathfindingBudget int, bState *battleState) {
-	// 1. Zasięg
-	if !u.canAttackTargetFromCurrentPosition(bState) {
-		u.State = stateMoving
-		u.setAnimationType()
-
-		u.move(pathfindingBudget, bState)
-
+	// 1. Cel musi istnieć.
+	target, err := bState.resolveTarget(u.Target)
+	if err != nil || target.building == nil {
+		u.setIdleWithReason("cel prac zniknął lub nie jest budynkiem")
 		return
 	}
 
-	// 2. Pobieramy cel
-	target, err := bState.resolveTarget(u.Target)
-	if err != nil || target.building == nil {
-		u.setIdleWithReason("cel prac zniknał lub nie jest budynkiem")
-
+	// 2. Poza zasięgiem idziemy.
+	if !u.canAttackTargetFromCurrentPosition(bState) {
+		u.enterState(stateMoving)
+		u.move(pathfindingBudget, bState)
 		return
 	}
 
 	u.faceTarget(target)
 
-	// 3. Ustawiamy odpowiedni stan
+	// 3. Stan
+	workingState := stateRepairing
 	if u.Command == cmdUBuild {
-		u.State = stateBuilding
-	} else {
-		u.State = stateRepairing
+		workingState = stateBuilding
 	}
 
-	u.setAnimationType()
-	// u.AnimationFrame = 0
+	u.enterState(workingState)
 
-	u.clearPath()
+	if !u.canActNow() {
+		return
+	}
 
-	// 4. Ustalamy ile da jedna jednostka pracy
+	// 4. Porcja pracy.
 	var amount uint16
 
 	switch u.Owner {
@@ -221,14 +209,13 @@ func (u *unit) handleWorkCommand(pathfindingBudget int, bState *battleState) {
 		amount = repairAmountAI
 	}
 
-	// 5. Wykon
 	if u.Command == cmdUBuild {
 		u.build(target.building, amount)
+		u.setActionTimings(actBuild)
 	} else {
 		u.repair(target.building, amount)
+		u.setActionTimings(actRepair)
 	}
-
-	u.Delay = u.MaxDelay
 }
 
 func (u *unit) canAttackTargetFromCurrentPosition(bState *battleState) bool {
@@ -458,8 +445,7 @@ func (u *unit) handleTargetPostAttack(target *combatTarget) {
 	if targetDestroyed {
 		u.setIdleWithReason("cel zniszczony")
 	} else {
-		u.State = stateAttacking
-		u.setAnimationType()
+		u.enterState(stateAttacking)
 		u.AnimationFrame = 0
 	}
 }
@@ -605,13 +591,10 @@ func (u *unit) executeActionByDistance(distance uint8) {
 
 	if distance <= u.AttackRange {
 		// Cel w zasięgu, od razu przechodzimy do ataku
-		u.State = stateAttacking
-		u.setAnimationType()
-		u.AnimationFrame = 0
-		u.AnimationCounter = 0
+		u.enterState(stateAttacking)
 	} else {
 		// Cel poza zasięgiem, przechodzimy w stan ruchu do wyliczonego ApproachX/Y
-		u.State = stateMoving
+		u.enterState(stateMoving)
 		u.invalidatePathForRecalculation()
 		u.facePoint(u.Approach)
 	}
@@ -667,7 +650,7 @@ func (u *unit) fleeBurningTile(bState *battleState) {
 
 			electedTile := &bState.Board.tiles[checkX][checkY]
 
-			if !electedTile.isBurning && electedTile.ghostEffect && electedTile.unit == nil &&
+			if !electedTile.isBurning && !electedTile.ghostEffect && electedTile.unit == nil &&
 				isWalkableUnit(bState.Board, uint8(checkX), uint8(checkY), u) {
 				safeTiles = append(safeTiles, point{X: uint8(checkX), Y: uint8(checkY)})
 			}
@@ -685,8 +668,9 @@ func (u *unit) fleeBurningTile(bState *battleState) {
 
 	u.Command = cmdUMove
 	u.Approach = target
-	u.State = stateMoving
+	u.enterState(stateMoving)
 	u.invalidatePathForRecalculation()
+	// @todo: @reminder: do sprawdzenia, czy opóźnienie właściwe
 	u.Delay = 1
 	u.facePoint(target)
 }
@@ -764,7 +748,7 @@ func (u *unit) handleBuildingTarget(targetedBuilding *building, bState *battleSt
 	u.executeActionBasedOnDistance(bState)
 }
 
-func (u *unit) handleTargetReached(bState *battleState) {
+func (u *unit) handleTargetReached() {
 	if u.Command == cmdBMilking {
 		return
 	}
@@ -773,48 +757,25 @@ func (u *unit) handleTargetReached(bState *battleState) {
 
 	switch u.Command {
 	case cmdUAttack:
-		u.State = stateAttacking
-		// u.attack(bState)
-		u.setAnimationType()
-		u.Delay = 1
+		u.enterState(stateAttacking)
+
+		return // potrzebuję tego tutaj?!
+	case cmdUStealCow:
+		u.enterState(stateStealingCow)
 
 		return
 	case cmdUCastSpell:
-		u.State = stateCastingSpell
-		u.setAnimationType()
-		u.AnimationFrame = 0
-		u.AnimationCounter = 0
-	case cmdUBuild, cmdURepair:
-		u.work(bState)
+		u.enterState(stateCastingSpell)
+
+	case cmdUBuild:
+		u.enterState(stateBuilding)
+
+	case cmdURepair:
+		u.enterState(stateRepairing)
+
 	case cmdBMilking:
 		return // @reminder: próba odkorkowania krów
 	default:
 		u.setIdle()
-	}
-}
-
-func (u *unit) work(bState *battleState) {
-	target, err := bState.resolveTarget(u.Target)
-	if err != nil || target.building == nil {
-		u.setIdleWithReason("cel budywy/naprawy przepadł")
-
-		return
-	}
-
-	var amount uint16
-
-	switch u.Owner {
-	case bState.PlayerID:
-		amount = repairAmountPlayer
-	case bState.AIPlayerID:
-		amount = repairAmountAI
-	}
-
-	if u.Command == cmdUBuild {
-		u.State = stateBuilding
-		u.build(target.building, amount)
-	} else {
-		u.State = stateRepairing
-		u.repair(target.building, amount)
 	}
 }
