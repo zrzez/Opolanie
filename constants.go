@@ -5,12 +5,24 @@ import rl "github.com/gen2brain/raylib-go/raylib"
 // constants.go
 
 const (
-	// @todo: @reminder: Będę musiał tutaj jeszcze wrócić i się ogarnąć prędkość gry. Obecnie jest ona zbyt szybka.
-	logicSpeedDivisor   = 1
-	envAnimSpeedDivisor = 15
-	targetFPS           = 60.0
-	tickRate            = 1.0 / targetFPS
+	targetFPS = 60.0
+	tickRate  = 1.0 / targetFPS
+
+	// Co ile ticków logiki odświeżane są animacje środowiska (woda, ogień, cykl trawy).
+	envAnimTickDivisor = 5
 )
+
+// Prędkości gry. GameSpeed to indeks tej tabeli: 0 = najwolniej, maxGameSpeedLevel = najszybciej.
+// Pośrednie liczby są dobrane „na oko”. Tabela jest jedynym miejscem strojenia.
+var gameSpeedLevels = [...]uint16{15, 17, 19, 20, 22, 24, 27, 30}
+
+const (
+	defaultGameSpeedLevel uint16 = 3
+	maxGameSpeedLevel     uint16 = uint16(len(gameSpeedLevels) - 1)
+)
+
+// Coś do animacji duchów rzucanych przez unitMage
+var ghostWobbleTimeScale = targetFPS / float64(gameSpeedLevels[defaultGameSpeedLevel])
 
 const (
 	boardMaxX             uint8 = 66 // Górna granica szerokości mapy

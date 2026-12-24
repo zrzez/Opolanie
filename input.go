@@ -103,16 +103,19 @@ func handleGameUIClicks(iState inputState, bState *battleState, pState *programS
 }
 
 func handleGameShortcuts(bState *battleState) bool {
+
+	// spowolnienie gry
 	if rl.IsKeyPressed(rl.KeyKpSubtract) || rl.IsKeyPressed(rl.KeyMinus) {
-		if bState.GameSpeed < 5 && bState.GameSpeed > 0 {
+		if bState.GameSpeed > 0 {
 			bState.GameSpeed--
 
 			return true
 		}
 	}
 
+	// przyspieszenie gry
 	if rl.IsKeyPressed(rl.KeyKpAdd) || rl.IsKeyPressed(rl.KeyEqual) {
-		if bState.GameSpeed > 0 && bState.GameSpeed < 5 {
+		if bState.GameSpeed < maxGameSpeedLevel {
 			bState.GameSpeed++
 
 			return true

@@ -581,12 +581,12 @@ func calculateSpriteFrame(u *unit) uint8 {
 func drawProjectiles(bState *battleState, ps *programState) {
 	for _, p := range bState.Projectiles {
 		if p.Exists {
-			drawSingleProjectile(p, bState.GlobalFrameCounter, ps)
+			drawSingleProjectile(p, bState.LogicTickCounter, ps)
 		}
 	}
 }
 
-func drawGhostlySprite(spriteID uint16, x, y float32, phase1, phase2 float64, frameCounter uint16, ps *programState) {
+func drawGhostlySprite(spriteID uint16, x, y float32, phase1, phase2 float64, tickCounter uint32, ps *programState) {
 	// 1. Pobranie definicji duszka z atlasu
 	if spriteID >= maxSpriteID {
 		return
@@ -603,7 +603,7 @@ func drawGhostlySprite(spriteID uint16, x, y float32, phase1, phase2 float64, fr
 	}
 
 	// 2. Wodotryski
-	t := float64(frameCounter)
+	t := float64(tickCounter) * ghostWobbleTimeScale
 	wave := math.Sin(t*0.25+phase1) + 0.5*math.Sin(t*0.33+phase2)
 	pulse := float32(0.6 + 0.4*(0.5+0.5*wave))
 	wobbleX := float32(2.0 * math.Sin(t*0.4+phase1*1.1))
@@ -645,11 +645,11 @@ func drawGhostlySprite(spriteID uint16, x, y float32, phase1, phase2 float64, fr
 	rl.DrawTexturePro(texture, srcRect, destRect, origin, 0, tint)
 }
 
-func drawSingleProjectile(p *projectile, frameCounter uint16, ps *programState) {
+func drawSingleProjectile(p *projectile, tickCounter uint32, ps *programState) {
 	if p.Kind != missileGhost {
 		drawSpriteEx(p.Sprite, p.X, p.Y, colorRed, rl.White, ps)
 	} else {
-		drawGhostlySprite(p.Sprite, p.X, p.Y, p.Phase1, p.Phase2, frameCounter, ps)
+		drawGhostlySprite(p.Sprite, p.X, p.Y, p.Phase1, p.Phase2, tickCounter, ps)
 	}
 }
 
@@ -992,7 +992,7 @@ func drawCorpsesUnitsTrees(startX, startY, endX, endY uint8, bState *battleState
 				phase1 := float64(x)*31 + float64(boardRow)*17
 				phase2 := float64(x)*43 + float64(boardRow)*59
 
-				drawGhostlySprite(spriteMissileGhostAttack, xPos, yPos, phase1, phase2, bState.GlobalFrameCounter, pState)
+				drawGhostlySprite(spriteMissileGhostAttack, xPos, yPos, phase1, phase2, bState.LogicTickCounter, pState)
 			}
 		}
 		// Drzewa
@@ -1413,7 +1413,7 @@ func drawHealingShrines(bState *battleState, pState *programState) {
 		currentTile := &bState.Board.tiles[shrine.X][shrine.Y]
 		xPos := float32(shrine.X) * float32(tileWidth)
 		yPos := float32(shrine.Y) * float32(tileHeight)
-		frame := (bState.WaterAnimationFrame + uint16(shrine.X+shrine.Y)) % 2 //nolint:mnd
+		frame := (bState.FireAnimationFrame + uint16(shrine.X+shrine.Y)) % 2 //nolint:mnd
 		animID := spriteEffectHeal00 + frame
 
 		var tint rl.Color

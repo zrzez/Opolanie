@@ -461,7 +461,7 @@ type battleState struct {
 	// === Przymioty bitwy ===
 	CurrentLevel          uint8           // Numer bieżącego poziomu
 	DifficultyLevel       difficultyLevel // Poziom trudności
-	GameSpeed             uint16          // Szybkość gry (bo skalar, prędkość jest wektorem)
+	GameSpeed             uint16          // Szybkość gry
 	IsSinglePlayerGame    bool            // Wskaźnik, czy gra jednoosobowa
 	CheatsEnabled         bool            // Wskaźnik, czy oszustwa są dozwolone
 	CheatSequenceProgress int             // Do sprawdzania, czy wpisujemy prawidłowe oszustwa
@@ -474,7 +474,8 @@ type battleState struct {
 	WaterAnimationFrame uint16 // Wskaźnik falowania wody
 	FireAnimationFrame  uint16 // Wskaźnik uruchomienia ognia
 	GlobalFrameCounter  uint16 // Ogólny licznik klatek do różnych uruchomień i logiki
-	// TODO: może uda się zastąpić czymś z raylib albo Go, bo to raczej przestarzałe
+	LogicTickCounter    uint32 // Licznik tyknięć logiki
+	logicAccumulator    uint16 // Co klatkę += gameSpeedLevels[GameSpeed]
 
 	EnemyCache                map[uint]*enemyCacheEntry
 	enemyCacheUpdateTick      uint16

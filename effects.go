@@ -71,9 +71,6 @@ func updateWorldTimers(bState *battleState) {
 // healingShrine powinno leczyć i przywracać manę.
 // @todo: Należy powiązać czynność leczenia z animacją
 func healingShrine(bState *battleState) {
-	if bState.GlobalFrameCounter%4 != 0 {
-		return
-	}
 	// jeżeli kapliczka może leczyć
 	for _, healingSpot := range bState.HealingShrines {
 		// Wybieramy kapliczkę
@@ -91,12 +88,11 @@ func healingShrine(bState *battleState) {
 				case unitUnknown:
 					// Specjalny przypadek ponieważ strzyga
 					// zamienia manę na życie
-					// @todo: ogarnij, czy w pierwowzorze też tak było
-					u.increaseHPUnit(4)
-					u.increaseManaUnit(5)
+					u.increaseHPUnit(3)
+					u.increaseManaUnit(3)
 
 				default:
-					u.increaseHPUnit(4)
+					u.increaseHPUnit(2)
 				}
 			}
 
@@ -108,10 +104,6 @@ func healingShrine(bState *battleState) {
 }
 
 func handleMagicShieldEffect(bState *battleState) {
-	if bState.GlobalFrameCounter%4 != 0 {
-		return
-	}
-
 	for _, currentUnit := range bState.Units {
 		if currentUnit.hasMagicShield {
 			currentUnit.MagicShieldCooldown--
@@ -124,13 +116,6 @@ func handleMagicShieldEffect(bState *battleState) {
 }
 
 func manaRegen(bState *battleState) {
-	// 15 Hz dla 60 klatek na sekundę, aby zachować zgodność z pierwowzorem
-	// @todo: muszę to spowolnić, bo zdecydowanie zbyt szybko działa!
-	// 40 nie wydaje się być takie złe.
-	if bState.GlobalFrameCounter%4 != 0 {
-		return
-	}
-
 	// Każda żywa jednostka powinna odnowić część many
 	for _, currentUnit := range bState.Units {
 		currentUnit.increaseManaUnit(currentUnit.ManaRegen)
@@ -149,8 +134,7 @@ func burningTileEffect(bState *battleState) {
 		case burningTile.isBurning:
 			burningTile.processNormalFire()
 
-			// Co osiem klatek dodatkowe obrażenia od ognia.
-			if bState.GlobalFrameCounter%8 == 0 {
+			if bState.LogicTickCounter%2 == 0 {
 				burningTile.applyFireDamage()
 			}
 
@@ -179,7 +163,7 @@ func ghostEffect(bState *battleState) {
 // Odpowiada za zarządzanie logiką upadania drzewa, które spłonęło lub zostało ścięte.
 func fallingTreeEffect(bState *battleState) {
 	for _, currentTile := range bState.FallingTreesList {
-		if bState.GlobalFrameCounter%10 == 0 {
+		if bState.LogicTickCounter%5 == 0 {
 			switch currentTile.treeState {
 			case treeStraight:
 				currentTile.treeState = treeLeaning

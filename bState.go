@@ -265,7 +265,7 @@ func (bState *battleState) canProduceUnit(unitType unitType, bld *building) (boo
 }
 
 func (bState *battleState) cleanupDestroyedBuildings() {
-	if bState.GlobalFrameCounter%6000 != 0 {
+	if bState.LogicTickCounter%1500 != 0 {
 		return
 	}
 

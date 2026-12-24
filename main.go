@@ -755,7 +755,7 @@ func newBattleState(pState *programState) *battleState {
 
 		CurrentLevel:          0,
 		DifficultyLevel:       pState.SelectedDifficulty,
-		GameSpeed:             1,
+		GameSpeed:             defaultGameSpeedLevel,
 		IsSinglePlayerGame:    true, // To zazwyczaj prawda, ale Handler może zmienić
 		CheatsEnabled:         false,
 		CheatSequenceProgress: 0,
@@ -767,6 +767,8 @@ func newBattleState(pState *programState) *battleState {
 		WaterAnimationFrame: 0,
 		FireAnimationFrame:  0,
 		GlobalFrameCounter:  0,
+		LogicTickCounter:    0,
+		logicAccumulator:    0,
 
 		CampaignData: campaignData{},
 

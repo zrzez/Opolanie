@@ -133,6 +133,8 @@ func (l *jsonLevelLoader) clearGameState(bState *battleState) {
 	bState.WaterAnimationFrame = 0
 	bState.FireAnimationFrame = 0
 	bState.GlobalFrameCounter = 0
+	bState.LogicTickCounter = 0
+	bState.logicAccumulator = 0
 
 	bState.AI = aiState{}
 	bState.AI.MilkGenerationRate = uint16(bState.DifficultyLevel)

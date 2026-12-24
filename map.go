@@ -75,7 +75,7 @@ func drawMinimapUnits(mapX, mapY, mapWidth, mapHeight, actualGameViewWidth float
 	initMapGrid(mapWidth, mapHeight)
 
 	// 2. Odświeżenie cache'u terenu
-	if mapTerrainInit || bState.GlobalFrameCounter%60 == 0 || !mapTerrainReady {
+	if mapTerrainInit || bState.LogicTickCounter%60 == 0 || !mapTerrainReady {
 		updateMapTerrainCache(bState, pState)
 		mapTerrainInit = false
 	}

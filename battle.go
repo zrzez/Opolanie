@@ -284,19 +284,23 @@ func updateGame(bState *battleState) {
 	// 1. Odświeżanie logiki co klatkowej
 	updatePerFrameLogic(bState)
 
-	// 2. Tick Logiki
-	logicTickInterval := bState.GameSpeed + uint16(1)
-	if bState.GlobalFrameCounter%logicTickInterval != 0 {
+	// 2. Tyknięcie logiki
+	bState.logicAccumulator += gameSpeedLevels[bState.GameSpeed]
+
+	if bState.logicAccumulator < uint16(targetFPS) {
 		updateMessageTimer(bState)
 
 		return
 	}
 
+	bState.logicAccumulator -= uint16(targetFPS)
+	bState.LogicTickCounter++
+
 	// === LOGIKA TURA ===
 
 	// 3. Czyszczenie pamięci
 	// @todo: zastanów się, czy nie dodać czyszczenia innych list, jak budynki, zwłoki, czy płonące kafelki.
-	if bState.GlobalFrameCounter%120 == 0 {
+	if bState.LogicTickCounter%30 == 0 {
 		updateUnitsList(bState)
 		updateBurningTilesList(bState)
 		updateFallingTreesList(bState)
@@ -352,13 +356,6 @@ func updatePerFrameLogic(bState *battleState) {
 		log.Printf("DEBUG GAME: Level %d, Difficulty %d, GameState %d",
 			bState.CurrentLevel, bState.DifficultyLevel, bState.BattleOutcome)
 	}
-
-	// Animacje
-	if bState.GlobalFrameCounter%envAnimSpeedDivisor == 0 {
-		updateAnimationCounters(bState)
-	}
-
-	updateWorldTimers(bState)
 }
 
 // Nie pamiętam po co to w ogóle jest potrzebne.
@@ -564,10 +561,10 @@ func (bState *battleState) updateUnit(u *unit) {
 
 	pathfindingBudget := bState.PathfindingBudget
 
-	u.handleActionRecovery(bState.GlobalFrameCounter)
+	u.handleActionRecovery()
 
 	// 1. Opóźnienie dla wszystkich rodzajów jednostek. Przy > 0 jednostka czeka
-	if u.handleDelay(bState.GlobalFrameCounter) {
+	if u.handleDelay() {
 		return
 	}
 
@@ -732,13 +729,19 @@ func (bState *battleState) getPlayerState(owner PlayerID) *playerState {
 }
 
 func applyGlobalEffects(bState *battleState) {
-	healingShrine(bState)
 	manaRegen(bState)
 	updateCorpses(bState)
 	burningTileEffect(bState)
 	fallingTreeEffect(bState)
 	ghostEffect(bState)
 	handleMagicShieldEffect(bState)
+
+	if bState.LogicTickCounter%envAnimTickDivisor == 0 {
+		updateAnimationCounters(bState)
+		healingShrine(bState)
+	}
+
+	updateWorldTimers(bState)
 }
 
 // handleLevelEvents przemiana w niedźwiedzia, odprowadzenie jednostki do punktu ucieczki

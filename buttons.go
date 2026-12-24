@@ -118,6 +118,8 @@ func startFirstCampaign(ps *programState, bState *battleState) {
 	bState.WaterAnimationFrame = 0
 	bState.FireAnimationFrame = 0
 	bState.GlobalFrameCounter = 0
+	bState.LogicTickCounter = 0
+	bState.logicAccumulator = 0
 	bState.NextUnitID = 1
 
 	// Nowe, czyste wycinki

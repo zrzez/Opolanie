@@ -105,19 +105,17 @@ po spojrzeniu na sygnatury i zmiany w nazwach.
 
 
 */
-func (u *unit) handleActionRecovery(currentTick uint16) {
-	if currentTick%logicSpeedDivisor == 0 {
-		if u.actionRecovery > 0 {
-			u.actionRecovery--
-		}
+func (u *unit) handleActionRecovery() {
+	if u.actionRecovery > 0 {
+		u.actionRecovery--
+	}
 
-		if u.moveRecovery > 0 {
-			u.moveRecovery--
-		}
+	if u.moveRecovery > 0 {
+		u.moveRecovery--
 	}
 }
 
-func (u *unit) handleDelay(currentTick uint16) bool {
+func (u *unit) handleDelay() bool {
 	if u.State == stateIdle {
 		u.Delay = u.MaxDelay
 
@@ -126,10 +124,6 @@ func (u *unit) handleDelay(currentTick uint16) bool {
 
 	if u.Delay <= 0 {
 		return false
-	}
-
-	if currentTick%logicSpeedDivisor != 0 {
-		return true
 	}
 
 	u.Delay--
