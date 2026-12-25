@@ -228,12 +228,12 @@ func cursorForEnemy(bState *battleState, tileUnderCursor *tile) uint16 {
 	return spriteCursorCrossRed
 }
 
-func animateCursorID(cursorID uint16) uint16 {
+func animateCursorID(cursorID uint16, iState inputState) uint16 {
 	const cursorAnimSpeed = 4.0
 	animPhase := int(rl.GetTime()*cursorAnimSpeed) % 2
 
 	if cursorID == spriteCursorCrossWhite {
-		if rl.IsMouseButtonDown(rl.MouseRightButton) {
+		if iState.IsRightMouseButtonDown {
 			return spriteCursorSmallWhite
 		}
 
@@ -243,7 +243,7 @@ func animateCursorID(cursorID uint16) uint16 {
 	}
 
 	if cursorID == spriteCursorCrossRed {
-		if rl.IsMouseButtonDown(rl.MouseRightButton) {
+		if iState.IsRightMouseButtonDown {
 			return spriteCursorCrossMedRed
 		}
 

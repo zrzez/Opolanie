@@ -6,10 +6,9 @@ import rl "github.com/gen2brain/raylib-go/raylib"
 
 // === Typy podstawowe i struktury ===
 
-// inputState przechowuje, co jest na wejściu
-// Obecnie tylko mysz.
+// inputState to migawka wejścia (mysz i klawiatura) pobierana raz na klatkę w pollInput.
 type inputState struct {
-	MousePosition              rl.Vector2 // Położenie myszy
+	MousePosition              rl.Vector2 // Położenie myszy we współrzędnych urojonych
 	IsLeftMouseButtonDown      bool       // Czy lewy przycisk myszy jest wciśnięty
 	IsLeftMouseButtonPressed   bool       // Czy lewy przycisk myszy został przyciśnięty
 	IsLeftMouseButtonReleased  bool       // Czy lewy przycisk myszy został zwolniony
@@ -17,7 +16,17 @@ type inputState struct {
 	IsRightMouseButtonPressed  bool       // Czy prawy przycisk myszy został przyciśnięty
 	IsRightMouseButtonReleased bool       // Czy prawy przycisk myszy został zwolniony
 	IsCtrlKeyDown              bool       // Czy ctrl jest przyciśnięty
-	IsShiftKeyDown             bool       //
+	IsShiftKeyDown             bool       // Czy shift jest przyciśnięty
+	IsMinusKeyPressed          bool       // czy naciśnięto „-” na numerycznej lub zwykłej klawiaturze
+	IsPlusOrEqualKeyPressed    bool       // Czy naciśnięto „+” na numerycznej lub „=”
+	NumberKeyPressed           [10]bool   // Cyfry 0–9 (grupy kontrolne); indeks = cyfra
+	IsStopKeyPressed           bool       // Czy naciśnięto S (zatrzymanie jednostki)
+	IsCastKeyPressed           bool       // Czy naciśnięto C (rzucanie czaru)
+	IsArrowLeftKeyDown         bool       // Czy strzałka w lewo jest wciśnięta
+	IsArrowRightKeyDown        bool       // Czy strzałka w prawo jest wciśnięta
+	IsArrowUpKeyDown           bool       // Czy strzałka w górę jest wciśnięta
+	IsArrowDownKeyDown         bool       // Czy strzałka w dół jest wciśnięta
+	MouseWheelMove             float32    // Obrót kółka myszy w tej klatce (zoom kamery)
 }
 
 // mouseState określa stan kursora.

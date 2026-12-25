@@ -15,7 +15,7 @@ func pollInput(pState *programState) inputState {
 	screenMouse := rl.GetMousePosition()
 	virtualMouse := screenToVirtualCoords(pState, screenMouse)
 
-	return inputState{
+	iState := inputState{
 		MousePosition:              virtualMouse,
 		IsLeftMouseButtonDown:      rl.IsMouseButtonDown(rl.MouseButtonLeft),
 		IsLeftMouseButtonPressed:   rl.IsMouseButtonPressed(rl.MouseButtonLeft),
@@ -25,7 +25,58 @@ func pollInput(pState *programState) inputState {
 		IsRightMouseButtonReleased: rl.IsMouseButtonReleased(rl.MouseButtonRight),
 		IsCtrlKeyDown:              rl.IsKeyDown(rl.KeyLeftControl) || rl.IsKeyDown(rl.KeyRightControl),
 		IsShiftKeyDown:             rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.KeyRightShift),
+		IsMinusKeyPressed:          rl.IsKeyPressed(rl.KeyKpSubtract) || rl.IsKeyPressed(rl.KeyMinus),
+		IsPlusOrEqualKeyPressed:    rl.IsKeyPressed(rl.KeyKpAdd) || rl.IsKeyPressed(rl.KeyEqual),
+		IsStopKeyPressed:           rl.IsKeyPressed(rl.KeyS),
+		IsCastKeyPressed:           rl.IsKeyPressed(rl.KeyC),
+		IsArrowLeftKeyDown:         rl.IsKeyDown(rl.KeyLeft),
+		IsArrowRightKeyDown:        rl.IsKeyDown(rl.KeyRight),
+		IsArrowUpKeyDown:           rl.IsKeyDown(rl.KeyUp),
+		IsArrowDownKeyDown:         rl.IsKeyDown(rl.KeyDown),
+		MouseWheelMove:             rl.GetMouseWheelMove(),
 	}
+
+	for i := range iState.NumberKeyPressed {
+		iState.NumberKeyPressed[i] = rl.IsKeyPressed(rl.KeyZero + int32(i))
+	}
+
+	return iState
+}
+
+// pozwala na poprawne konsumowanie naciskanych przycisków. Bez tego sygnał może być
+// wielokrotnie użyty, np. jedno naciśnięcie myszą dać 2x wyprodukuj drwala.
+func mergePendingEdges(iState, pending inputState) inputState {
+	iState.IsLeftMouseButtonPressed = iState.IsLeftMouseButtonPressed || pending.IsLeftMouseButtonPressed
+	iState.IsLeftMouseButtonReleased = iState.IsLeftMouseButtonReleased || pending.IsLeftMouseButtonReleased
+	iState.IsRightMouseButtonPressed = iState.IsRightMouseButtonPressed || pending.IsRightMouseButtonPressed
+	iState.IsRightMouseButtonReleased = iState.IsRightMouseButtonReleased || pending.IsRightMouseButtonReleased
+	iState.IsMinusKeyPressed = iState.IsMinusKeyPressed || pending.IsMinusKeyPressed
+	iState.IsPlusOrEqualKeyPressed = iState.IsPlusOrEqualKeyPressed || pending.IsPlusOrEqualKeyPressed
+	iState.IsStopKeyPressed = iState.IsStopKeyPressed || pending.IsStopKeyPressed
+	iState.IsCastKeyPressed = iState.IsCastKeyPressed || pending.IsCastKeyPressed
+
+	for i := range iState.NumberKeyPressed {
+		iState.NumberKeyPressed[i] = iState.NumberKeyPressed[i] || pending.NumberKeyPressed[i]
+	}
+
+	iState.MouseWheelMove += pending.MouseWheelMove
+
+	return iState
+}
+
+func clearEdges(iState inputState) inputState {
+	iState.IsLeftMouseButtonPressed = false
+	iState.IsLeftMouseButtonReleased = false
+	iState.IsRightMouseButtonPressed = false
+	iState.IsRightMouseButtonReleased = false
+	iState.IsMinusKeyPressed = false
+	iState.IsPlusOrEqualKeyPressed = false
+	iState.IsStopKeyPressed = false
+	iState.IsCastKeyPressed = false
+	iState.NumberKeyPressed = [10]bool{}
+	iState.MouseWheelMove = 0
+
+	return iState
 }
 
 func handleGameUIClicks(iState inputState, bState *battleState, pState *programState) bool {
@@ -102,10 +153,10 @@ func handleGameUIClicks(iState inputState, bState *battleState, pState *programS
 	return false
 }
 
-func handleGameShortcuts(bState *battleState) bool {
+func handleGameShortcuts(bState *battleState, iState inputState) bool {
 
 	// spowolnienie gry
-	if rl.IsKeyPressed(rl.KeyKpSubtract) || rl.IsKeyPressed(rl.KeyMinus) {
+	if iState.IsMinusKeyPressed {
 		if bState.GameSpeed > 0 {
 			bState.GameSpeed--
 
@@ -114,7 +165,7 @@ func handleGameShortcuts(bState *battleState) bool {
 	}
 
 	// przyspieszenie gry
-	if rl.IsKeyPressed(rl.KeyKpAdd) || rl.IsKeyPressed(rl.KeyEqual) {
+	if iState.IsPlusOrEqualKeyPressed {
 		if bState.GameSpeed < maxGameSpeedLevel {
 			bState.GameSpeed++
 
@@ -122,13 +173,9 @@ func handleGameShortcuts(bState *battleState) bool {
 		}
 	}
 
-	isShiftDown := rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.KeyRightShift)
-
-	for i := 0; i <= 9; i++ {
-		key := rl.KeyZero + int32(i)
-
-		if rl.IsKeyPressed(key) {
-			if isShiftDown {
+	for i := range iState.NumberKeyPressed {
+		if iState.NumberKeyPressed[i] {
+			if iState.IsShiftKeyDown {
 				if bState.CurrentSelection.ownerID != bState.PlayerID {
 					return true
 				}
@@ -189,11 +236,11 @@ func handleGameShortcuts(bState *battleState) bool {
 			return false
 		}
 
-		if rl.IsKeyPressed(rl.KeyS) {
+		if iState.IsStopKeyPressed {
 			selectedUnit.addUnitCommand(bState.PendingCommand, bState)
 			return true
 		}
-		if rl.IsKeyPressed(rl.KeyC) {
+		if iState.IsCastKeyPressed {
 			if selectedUnit.Type.isCaster() && selectedUnit.Mana >= spellBufferMagicShower {
 				bState.MouseState = mouseStateCasting
 				return true
@@ -210,7 +257,7 @@ func handleCameraScroll(iState inputState, bState *battleState, pState *programS
 	moved := false
 
 	// --- ZMIANA: Obsługa przybliżania skokowego (Integer/Step Scaling) ---
-	wheelMove := rl.GetMouseWheelMove()
+	wheelMove := iState.MouseWheelMove
 	if wheelMove != 0 {
 		// Krok 0.5 jest bezpieczny dla kafelków 16x14 (bo 16*1.5=24, 14*1.5=21 - liczby całkowite)
 		const zoomStep = 0.5
@@ -243,20 +290,20 @@ func handleCameraScroll(iState inputState, bState *battleState, pState *programS
 	}
 
 	// --- 1. Obsługa Klawiatury ---
-	if rl.IsKeyDown(rl.KeyRight) {
+	if iState.IsArrowRightKeyDown {
 		bState.GameCamera.Target.X += scrollSpeed
 		moved = true
 	}
-	// ... reszta funkcji bez zmian ...
-	if rl.IsKeyDown(rl.KeyLeft) {
+
+	if iState.IsArrowLeftKeyDown {
 		bState.GameCamera.Target.X -= scrollSpeed
 		moved = true
 	}
-	if rl.IsKeyDown(rl.KeyUp) {
+	if iState.IsArrowUpKeyDown {
 		bState.GameCamera.Target.Y -= scrollSpeed
 		moved = true
 	}
-	if rl.IsKeyDown(rl.KeyDown) {
+	if iState.IsArrowDownKeyDown {
 		bState.GameCamera.Target.Y += scrollSpeed
 		moved = true
 	}
@@ -521,7 +568,7 @@ func handleMouseStateNormalPressed(tileX, tileY uint8, bState *battleState, iSta
 	targetID, _ := tileUnderCursor.getTargetFromTile()
 
 	if targetID != 0 {
-		selectObjectByClick(tileX, tileY, bState)
+		selectObjectByClick(tileX, tileY, bState, iState)
 	} else {
 		if !iState.IsShiftKeyDown {
 			clearSelection(bState)
@@ -535,7 +582,7 @@ func handleMouseStateNormalPressed(tileX, tileY uint8, bState *battleState, iSta
 }
 
 // Obsługuje chwilę zwolnienia przycisku. Zatwierdzamy ramkę zaznaczania jeśli była stworzona.
-func handleMouseStateNormalReleased(bState *battleState) {
+func handleMouseStateNormalReleased(bState *battleState, iState inputState) {
 	// 0. Gracz nie przeciągał, nie ma ramki do domknięcia.
 	if !bState.DragContext.IsActive {
 		return
@@ -545,7 +592,7 @@ func handleMouseStateNormalReleased(bState *battleState) {
 	distance := rl.Vector2Distance(bState.DragContext.AnchorPos, bState.DragContext.CurrentPos)
 
 	if distance > dragThresholdPixels {
-		performBoxSelection(bState, bState.DragContext.AnchorPos, bState.DragContext.CurrentPos)
+		performBoxSelection(bState.DragContext.AnchorPos, bState.DragContext.CurrentPos, bState, iState)
 	}
 
 	// Zwolniony przycisk myszy, obsłużyliśmy udane i nieudane zaznaczanie, kończymy.
@@ -624,7 +671,7 @@ func handleGameInput(bState *battleState, pState *programState, iState inputStat
 
 		// Obsługa zwolnienia przycisku myszy
 		if iState.IsLeftMouseButtonReleased {
-			handleMouseStateNormalReleased(bState)
+			handleMouseStateNormalReleased(bState, iState)
 
 			return
 		}
@@ -643,7 +690,7 @@ func handleGameInput(bState *battleState, pState *programState, iState inputStat
 		}
 	} else {
 		// Obsługa planszy
-		handleGameShortcuts(bState)
+		handleGameShortcuts(bState, iState)
 		handleBoardInteraction(iState, bState, pState)
 	}
 }
@@ -662,7 +709,7 @@ func clearSelection(bState *battleState) {
 	}
 }
 
-func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
+func selectObjectByClick(tileX, tileY uint8, bState *battleState, iState inputState) {
 	currentTile := &bState.Board.tiles[tileX][tileY]
 	currentUnit := currentTile.unit
 	bld := currentTile.building
@@ -698,8 +745,6 @@ func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
 		}
 	}
 
-	isShiftDown := rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.KeyRightShift)
-
 	if currentUnit.isAlive() {
 		if currentUnit.Owner != bState.PlayerID {
 			clearSelection(bState)
@@ -719,7 +764,7 @@ func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
 			return
 		}
 
-		if isShiftDown {
+		if iState.IsShiftKeyDown {
 			currentUnit.IsSelected = !currentUnit.IsSelected
 			if !currentUnit.IsSelected && bState.CurrentSelection.selection.ID == uint(currentUnit.ID) &&
 				bState.CurrentSelection.selection.Kind == targetUnit {
@@ -773,7 +818,7 @@ func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
 		bState.MouseState = mouseStateNormal
 
 	} else if bld != nil && bld.Exists {
-		if !isShiftDown {
+		if !iState.IsShiftKeyDown {
 			clearSelection(bState)
 		}
 
@@ -795,7 +840,7 @@ func selectObjectByClick(tileX, tileY uint8, bState *battleState) {
 	}
 }
 
-func performBoxSelection(bState *battleState, startPosition, endPosistion rl.Vector2) {
+func performBoxSelection(startPosition, endPosistion rl.Vector2, bState *battleState, iState inputState) {
 	worldStart := rl.GetScreenToWorld2D(startPosition, bState.GameCamera)
 	worldEnd := rl.GetScreenToWorld2D(endPosistion, bState.GameCamera)
 
@@ -804,8 +849,7 @@ func performBoxSelection(bState *battleState, startPosition, endPosistion rl.Vec
 	minY := uint8(min(worldStart.Y, worldEnd.Y) / float32(tileHeight))
 	maxY := uint8(max(worldStart.Y, worldEnd.Y) / float32(tileHeight))
 
-	isShiftDown := rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.KeyRightShift)
-	if !isShiftDown {
+	if !iState.IsShiftKeyDown {
 		clearSelection(bState)
 	}
 
@@ -816,13 +860,13 @@ func performBoxSelection(bState *battleState, startPosition, endPosistion rl.Vec
 	for _, currentUnit := range bState.Units {
 		if currentUnit.Exists && currentUnit.Owner == bState.PlayerID {
 			if currentUnit.X >= minX && currentUnit.X <= maxX && currentUnit.Y >= minY && currentUnit.Y <= maxY {
-				if isShiftDown {
+				if iState.IsShiftKeyDown {
 					currentUnit.IsSelected = !currentUnit.IsSelected
 				} else {
 					currentUnit.IsSelected = true
 				}
 			} else {
-				if !isShiftDown && currentUnit.IsSelected {
+				if !iState.IsShiftKeyDown && currentUnit.IsSelected {
 					currentUnit.IsSelected = false
 				}
 			}

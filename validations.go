@@ -244,21 +244,18 @@ func hasRoadAccess(x, y, size uint8, bState *battleState) bool {
 }
 
 // Rysowanie prostokątów, które podpowiadające gdzie uderzą czarodziejskie opady.
-func drawMagicShowerBox(bState *battleState, pState *programState) {
+func drawMagicShowerBox(bState *battleState, pState *programState, iState inputState) {
 	// 1. Czy rysujemy?
 	if bState.MouseState != mouseStateCasting {
 		return
 	}
 
-	screenMouse := rl.GetMousePosition()
-	virtualMouse := screenToVirtualCoords(pState, screenMouse)
-
-	if isMouseOverUI(virtualMouse, pState) {
+	if isMouseOverUI(iState.MousePosition, pState) {
 		return
 	}
 
 	// 2. Gdzie?
-	worldMousePos := rl.GetScreenToWorld2D(virtualMouse, bState.GameCamera)
+	worldMousePos := rl.GetScreenToWorld2D(iState.MousePosition, bState.GameCamera)
 	positionX := int8(worldMousePos.X / float32(tileWidth))
 	positionY := int8(worldMousePos.Y / float32(tileHeight))
 
@@ -338,13 +335,12 @@ func magicShowerInRangeBox(positionX, positionY int8, bState *battleState) bool 
 
 // ====
 // GRAFICZNA ZWROTKA WALIDACJI ZASADZANIA BUDOWY.
-func drawConstructionValidationBox(bState *battleState, pState *programState) {
+func drawConstructionValidationBox(bState *battleState, pState *programState, iState inputState) {
 	if bState.MouseState != mouseStatePlaceConstruction {
 		return
 	}
 
-	screenMouse := rl.GetMousePosition()
-	virtualMouse := screenToVirtualCoords(pState, screenMouse)
+	virtualMouse := iState.MousePosition
 
 	if isMouseOverUI(virtualMouse, pState) {
 		return

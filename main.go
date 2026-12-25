@@ -483,32 +483,32 @@ func (ps *programState) changeState(newState screenState, bState *battleState) {
 }
 
 // Odpowiada za rysowanie urojonego płótna, które później ma być skalowane do docelowej wielkości.
-func drawSceneToVirtualScreen(bState *battleState, ps *programState, iState inputState) {
-	rl.BeginTextureMode(ps.ScreenTarget)
+func drawSceneToVirtualScreen(bState *battleState, pState *programState, iState inputState) {
+	rl.BeginTextureMode(pState.ScreenTarget)
 	rl.ClearBackground(rl.Black)
 
 	// @todo: czemu ten przełącznik powtarza się w renderCurrentScene?! Co przeoczyłem?!
-	switch ps.CurrentState {
+	switch pState.CurrentState {
 	case gameScreen:
-		// 1. Rysuj GRĘ (Po lewej)
+		// 1. Rysuj planszę na której toczy się bitwa
 		// Nożyczki ucinają wszystko, co wchodzi na teren panelu UI
-		if ps.GameViewWidth > 0 {
-			rl.BeginScissorMode(0, 0, int32(ps.GameViewWidth), int32(ps.VirtualHeight))
+		if pState.GameViewWidth > 0 {
+			rl.BeginScissorMode(0, 0, int32(pState.GameViewWidth), int32(pState.VirtualHeight))
 			rl.BeginMode2D(bState.GameCamera)
-			drawWorldAndUnits(bState, ps)
+			drawWorldAndUnits(bState, pState)
 			// ↓↓↓ Można połączyć w jedną funkcję jeśli będzie tego więcej
-			drawConstructionValidationBox(bState, ps)
-			drawMagicShowerBox(bState, ps)
+			drawConstructionValidationBox(bState, pState, iState)
+			drawMagicShowerBox(bState, pState, iState)
 			// ↑↑↑ Można połączyć w jedną funkcję jeśli będzie tego więcej
 			rl.EndMode2D()
 			rl.EndScissorMode()
 		}
 
-		drawGameUI(bState, ps)
+		drawGameUI(bState, pState)
 
 	default:
 		// Rysuj menu, intro, itp.
-		renderCurrentScene(bState, ps)
+		renderCurrentScene(bState, pState)
 	}
 
 	rl.EndTextureMode()
@@ -604,11 +604,11 @@ func updateWindowSize(bState *battleState, ps *programState) {
 }
 
 // Zwraca współrzędne myszy. Używać do nastawiania przycisków.
-func logVirtualMouseCoordinates(ps *programState) {
+func logVirtualMouseCoordinates(pState *programState) {
 	if rl.IsMouseButtonPressed(rl.MouseLeftButton) {
 		screenMousePos := rl.GetMousePosition()
 		// Proste skalowanie, bez zbędnych offsetów, bo tekstura wypełnia ekran
-		scale := float32(ps.ActualScreenHeight) / ps.VirtualHeight
+		scale := float32(pState.ActualScreenHeight) / pState.VirtualHeight
 		virtualX := screenMousePos.X / scale
 		virtualY := screenMousePos.Y / scale
 
@@ -617,24 +617,24 @@ func logVirtualMouseCoordinates(ps *programState) {
 	}
 }
 
-func startNewCampaign(ps *programState) {
-	drawSelectCampaignMenuLegacy(ps)
+func startNewCampaign(pState *programState) {
+	drawSelectCampaignMenuLegacy(pState)
 }
 
 // Odpowiada za rysowanie menu wyboru wyprawy.
-func drawSelectCampaignMenuLegacy(ps *programState) {
-	rl.BeginMode2D(ps.MenuCamera)
+func drawSelectCampaignMenuLegacy(pState *programState) {
+	rl.BeginMode2D(pState.MenuCamera)
 
-	tex := ps.Assets.getSpecial(specialCampaignSelect)
+	tex := pState.Assets.getSpecial(specialCampaignSelect)
 	rl.DrawTexture(tex, 0, 0, rl.White)
 
-	drawEyes(ps)
+	drawEyes(pState)
 
 	rl.EndMode2D()
 }
 
 // @todo: wywal zaczarowane liczby!
-func drawEyes(ps *programState) {
+func drawEyes(pState *programState) {
 	drawEye := func(x, y int32, color rl.Color) {
 		rl.DrawLine(x, y, x+5, y, color)
 		rl.DrawLine(x, y+1, x+5, y+1, color)
@@ -644,7 +644,7 @@ func drawEyes(ps *programState) {
 	// @todo: to nie powinny być „liczby z palca”. Muszę przenieść do constants.go
 	var yBase int32
 
-	switch ps.SelectedDifficulty {
+	switch pState.SelectedDifficulty {
 	case 0: // Łatwy
 		yBase = 70
 	case 1: // Normalny
@@ -667,19 +667,19 @@ func drawEyes(ps *programState) {
 
 // Odpowiada za wybór funkcji do rysowania właściwego widoku
 // menu głównego, wybór wyprawy itd.
-func renderCurrentScene(bState *battleState, ps *programState) {
-	switch ps.CurrentState {
+func renderCurrentScene(bState *battleState, pState *programState) {
+	switch pState.CurrentState {
 	case mainMenuScreen:
-		drawMainMenu(ps)
+		drawMainMenu(pState)
 	case newCampaignMenuScreen:
-		drawSelectCampaignMenuLegacy(ps)
+		drawSelectCampaignMenuLegacy(pState)
 	case gameScreen:
 		drawBattleScene(bState)
 	default:
-		log.Printf("OSTRZEŻENIE: Nieznany CurrentState (%d) do narysowania. Rysuję menu główne.", ps.CurrentState)
+		log.Printf("OSTRZEŻENIE: Nieznany CurrentState (%d) do narysowania. Rysuję menu główne.", pState.CurrentState)
 		// @todo: ogarnij, czy dobrze jest wrócić do głównego jeżeli nie jesteśmy pewni, co narysować
 		// Chyba program powinien się wywalić i zostawić coś w logach
-		drawMainMenu(ps)
+		drawMainMenu(pState)
 	}
 }
 
@@ -688,9 +688,9 @@ func handleCurrentScreenInput(bState *battleState, pState *programState, iState 
 	// logVirtualMouseCoordinates(pState) // @todo: zakomentuj później, bo zapycha konsolę niepotrzebnie
 	switch pState.CurrentState {
 	case mainMenuScreen:
-		handleMenuInput(pState)
+		handleMenuInput(iState, pState)
 	case newCampaignMenuScreen:
-		handleMenuInput(pState)
+		handleMenuInput(iState, pState)
 	case gameScreen:
 		handleGameInput(bState, pState, iState)
 	default:
@@ -699,8 +699,8 @@ func handleCurrentScreenInput(bState *battleState, pState *programState, iState 
 }
 
 // Odpowiada za wywołanie odświeżania obrazu.
-func updateCurrentScreen(bState *battleState, ps *programState) {
-	switch ps.CurrentState {
+func updateCurrentScreen(bState *battleState, pState *programState) {
+	switch pState.CurrentState {
 	case mainMenuScreen:
 		// można zostawić puste, bo nie powinno być logiki zmiany ekranu co klatkę.
 	case newCampaignMenuScreen:
@@ -903,7 +903,7 @@ func main() {
 		}
 	}()
 
-	rl.SetTargetFPS(60)
+	rl.SetTargetFPS(int32(targetFPS))
 
 	if rl.IsWindowResized() {
 		updateWindowSize(bState, pState)
@@ -914,6 +914,8 @@ func main() {
 
 	// Pętla stałego kroku czasowego
 	timeAccumulator := 0.0
+	// „Krawędzie” (np. naciśnięty klawisz), które nie trafiły w tyknięcie klatki przechodzą do następnej.
+	var pendingEdges inputState
 
 	// === PĘTLA GŁÓWNA ===
 	for !pState.ShouldClose && !rl.WindowShouldClose() {
@@ -929,8 +931,9 @@ func main() {
 
 		timeAccumulator += dt
 
-		iState := pollInput(pState)
+		iState := mergePendingEdges(pollInput(pState), pendingEdges)
 
+		ticksThisFrame := 0
 		for timeAccumulator >= tickRate {
 
 			updateWindowSize(bState, pState)
@@ -939,6 +942,17 @@ func main() {
 
 			bState.GlobalFrameCounter++
 			timeAccumulator -= tickRate
+
+			if ticksThisFrame == 0 {
+				iState = clearEdges(iState)
+			}
+			ticksThisFrame++
+		}
+
+		if ticksThisFrame == 0 {
+			pendingEdges = iState
+		} else {
+			pendingEdges = inputState{}
 		}
 
 		rl.BeginDrawing()

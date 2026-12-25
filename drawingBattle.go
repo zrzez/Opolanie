@@ -1441,7 +1441,7 @@ func drawGameCursorOnRealScreen(bState *battleState, pState *programState, scale
 	cursorID := getCursorIDFromContext(bState, pState, realMousePos, scale, iState)
 
 	// 2. Animacja i rysowanie (to dzieje się niezależnie od tego, skąd wzięliśmy ID)
-	cursorID = animateCursorID(cursorID)
+	cursorID = animateCursorID(cursorID, iState)
 	drawCursorSprite(pState, cursorID, realMousePos, 3*bState.GameCamera.Zoom/scale)
 }
 

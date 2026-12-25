@@ -36,13 +36,10 @@ func setupMainMenuButtons(ps *programState, bState *battleState) {
 	}
 }
 
-func handleMenuInput(ps *programState) {
-	screenMouse := rl.GetMousePosition()
-	virtualMouse := screenToVirtualCoords(ps, screenMouse)
-
-	if rl.IsMouseButtonPressed(rl.MouseLeftButton) {
-		for _, btn := range ps.ActiveMenuButtons {
-			if rl.CheckCollisionPointRec(virtualMouse, btn.Rectangle) {
+func handleMenuInput(iState inputState, pState *programState) {
+	if iState.IsLeftMouseButtonPressed {
+		for _, btn := range pState.ActiveMenuButtons {
+			if rl.CheckCollisionPointRec(iState.MousePosition, btn.Rectangle) {
 				if btn.OnClick != nil {
 					btn.OnClick()
 				}
