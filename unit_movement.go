@@ -107,7 +107,7 @@ func (u *unit) waitForPathfindingBudget() {
 
 func (u *unit) setPathAndState(path []point) {
 	u.setPath(path)
-	u.State = u.determineActiveStateFromCommand()
+	u.enterState(u.determineActiveStateFromCommand())
 	u.RetryAttempts = 0
 }
 
@@ -261,8 +261,11 @@ func (u *unit) isAtTarget() bool {
 func (u *unit) move(pathfindingBudget int, bState *battleState) {
 	if u.Command == cmdUAttack {
 		if u.canAttackTargetFromCurrentPosition(bState) {
-			u.enterState(stateAttacking)
+			if target, err := bState.resolveTarget(u.Target); err == nil {
+				u.faceTarget(target)
+			}
 
+			// Nie wchodzimy w stateAttacking. Animację i obrażenia ustawia attack().
 			return
 		}
 

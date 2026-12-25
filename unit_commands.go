@@ -48,8 +48,7 @@ func (u *unit) addUnitCommand(cmd *command, bState *battleState) {
 
 	// Przekazujemy cel oraz podejście
 	u.prepareForNewCommand(cmd.ActionType, cmd.Target, approach)
-	needsMovement := (approach.X != u.X || approach.Y != u.Y)
-	u.applyCommandState(cmd.ActionType, needsMovement)
+	u.applyCommandState(cmd.ActionType)
 }
 
 func (u *unit) setIdleWithReason(reason string) {
@@ -72,34 +71,27 @@ func (u *unit) setIdleWithReason(reason string) {
 // @todo: muszę sobie przypomnieć i zapisać czemu mam w ogóle command.isInteraction.
 //         kompletnie zapomniałem co to robi i, czy muszę „to utrzymywać” dodając nowe
 //         rozkazy.
-func (u *unit) applyCommandState(command commandType, needsMovement bool) {
-	if needsMovement && command.isInteraction() {
+func (u *unit) applyCommandState(command commandType) {
+	// Rozkaz interakcji nie wchodzi od razu w stan akcji: to, czy jednostka może
+	// zaatakować/pracować, rozstrzyga „handler” rozkazu po sprawdzeniu zasięgu
+	// i gotowości (canActNow). Inaczej animacja ataku rozpoczęłąby się przy samym rozkazie.
+	if command.isInteraction() {
 		u.enterState(stateMoving)
 
 		return
 	}
 
 	switch command {
-	case cmdUAttack:
-		u.enterState(stateAttacking)
-	case cmdUStealCow:
-		u.enterState(stateStealingCow)
 	case cmdUMove, cmdUFlee:
 		u.enterState(stateMoving)
 	case cmdUStop:
 		u.enterState(stateIdle)
 		u.Command = cmdUIdle
-	case cmdUCastSpell:
-		u.enterState(stateCastingSpell)
 	case cmdUGraze:
 		// @reminder: krów jeszcze nie ruszam.
 		u.State = stateGrazing
 		u.setAnimationType()
 		u.Delay = u.MaxDelay
-	case cmdUBuild:
-		u.enterState(stateBuilding)
-	case cmdURepair:
-		u.enterState(stateRepairing)
 	case cmdBMilking:
 		// u.State = stateMilking
 	default:
@@ -143,8 +135,13 @@ func (u *unit) executeStandardUnitCommand(pathfindingBudget int, bState *battleS
 
 func (u *unit) handleAttackCommand(pathfindingBudget int, bState *battleState) {
 	if u.canAttackTargetFromCurrentPosition(bState) {
-		u.enterState(stateAttacking)
+		if target, err := bState.resolveTarget(u.Target); err == nil {
+			u.faceTarget(target)
+		}
 
+		// Stan ataku ustawia dopiero attack() po udanym uderzeniu.
+		// enterState(stateAttacking) tutaj ładowałoby Delay=MaxDelay i grało „atak
+		// widmo”, nadpisywane chwilę później prawdziwym atakiem.
 		if u.canActNow() {
 			u.attack(bState)
 		}
@@ -163,8 +160,11 @@ func (u *unit) handleAttackCommand(pathfindingBudget int, bState *battleState) {
 
 func (u *unit) handleStealCowCommadn(pathfindingBudget int, bState *battleState) {
 	if u.canAttackTargetFromCurrentPosition(bState) {
-		u.enterState(stateStealingCow)
+		if target, err := bState.resolveTarget(u.Target); err == nil {
+			u.faceTarget(target)
+		}
 
+		// Stan kradzieży ustawia dopiero stealCow() po udanej kradzieży.
 		if u.canActNow() {
 			u.stealCow(bState)
 		}
@@ -198,19 +198,11 @@ func (u *unit) handleWorkCommand(pathfindingBudget int, bState *battleState) {
 
 	u.faceTarget(target)
 
-	// 3. Stan
-	workingState := stateRepairing
-	if u.Command == cmdUBuild {
-		workingState = stateBuilding
-	}
-
-	u.enterState(workingState)
-
 	if !u.canActNow() {
 		return
 	}
 
-	// 4. Porcja pracy.
+	// 3. Porcja pracy.
 	var amount uint16
 
 	switch u.Owner {
@@ -220,11 +212,24 @@ func (u *unit) handleWorkCommand(pathfindingBudget int, bState *battleState) {
 		amount = repairAmountAI
 	}
 
+	// 4. Stan i animację ustawiamy dopiero po wykonaniu pracy (jak attack() po ok).
+	// enterState przed pracą ładowałoby Delay=MaxDelay i grało „pracę widmo”
+	// nadpisywaną dopiero recoil po właściwej pracy.
 	if u.Command == cmdUBuild {
-		u.build(target.building, amount)
+		if !target.building.build(amount) {
+			u.setIdleWithReason("budowa ukończona")
+			return
+		}
+
+		u.enterState(stateBuilding)
 		u.setActionTimings(actBuild)
 	} else {
-		u.repair(target.building, amount)
+		if !target.building.repair(amount) {
+			u.setIdleWithReason("naprawa ukończona")
+			return
+		}
+
+		u.enterState(stateRepairing)
 		u.setActionTimings(actRepair)
 	}
 }
@@ -247,18 +252,28 @@ func (u *unit) canAttackTargetFromCurrentPosition(bState *battleState) bool {
 		return false
 	}
 
+	return u.canInteractFromCurrentTile(target, bState.Board)
+}
+
+// Rozstrzyga, czy jednostka może oddziaływać na cel z bieżącego kafelka.
+// Musi być bezpieczny, bo woła go też dobór podejścia: jednostka stojąca
+// w zasięgu nie potrzebuje wolnego kafelka obok celu,
+// jej bieżąca pozycja jest prawidłowym podejściem.
+func (u *unit) canInteractFromCurrentTile(target *combatTarget, board *boardData) bool {
+	currentTile := &board.tiles[u.X][u.Y]
+	if currentTile.isBurning || currentTile.ghostEffect {
+		return false
+	}
+
 	// @reminder: dzięki temu sprawdzeniu jednostki idące ściąć drzewo nie ładują się w
-	//   miejsce, na które zaraz spadnie. Bez tego ignorowałyby bezpieczne podejście.
-	// bez u.Command == cmdUAttack lub sprawdzenia czy cel jest drzewem psuje się rzucanie czarów.
-	if u.Type == unitAxeman && u.Target.Kind == targetTile && u.Command == cmdUAttack {
+	//   miejsce, na które zaraz spadnie. Bez tego ignorowałyby bezpieczne podejście.
+	if u.Type == unitAxeman && target.tile != nil && target.tile.isTree() {
 		if u.X == target.tile.x-1 && u.Y == target.tile.y {
 			return false
 		}
 	}
 
-	distance := u.calculateDistanceToTarget(target)
-
-	return distance <= u.AttackRange
+	return u.calculateDistanceToTarget(target) <= u.AttackRange
 }
 
 // @reminder: o ile kojarzę to tutaj korzystam ze złego sposobu obliczania odległości.
@@ -284,6 +299,11 @@ func (u *unit) calculateDistanceToTarget(target *combatTarget) uint8 {
 
 func (u *unit) calculateApproachTile(targetRef targetReference, bState *battleState) (point, error) {
 	if u.CurrentSpell != spellNone {
+		if target, err := bState.resolveTarget(targetRef); err == nil &&
+			u.canInteractFromCurrentTile(target, bState.Board) {
+			return point{X: u.X, Y: u.Y}, nil
+		}
+
 		approachTile, err := u.findApproachTileForSpell(targetRef.Position, bState.Board)
 		if err != nil {
 			return point{}, err
@@ -325,6 +345,13 @@ func (u *unit) findApproachTileForTarget(targetRef targetReference, bState *batt
 	target, err := bState.resolveTarget(targetRef)
 	if err != nil {
 		return point{}, err
+	}
+
+	// Jednostka mająca cel w zasięgu nie potrzebuje wolnego kafelka
+	// obok niego — bieżąca pozycja jest prawidłowym podejściem. Bez tego
+	// cel otoczony jednostkami lub na skraju planszy był nieosiągalny.
+	if u.canInteractFromCurrentTile(target, bState.Board) {
+		return point{X: u.X, Y: u.Y}, nil
 	}
 
 	var targetU *unit
@@ -601,15 +628,11 @@ func (u *unit) executeActionByDistance(distance uint8) {
 
 	u.Command = cmdUAttack
 
-	if distance <= u.AttackRange {
-		// Cel w zasięgu, od razu przechodzimy do ataku
-		u.enterState(stateAttacking)
-	} else {
-		// Cel poza zasięgiem, przechodzimy w stan ruchu do wyliczonego ApproachX/Y
-		u.enterState(stateMoving)
-		u.invalidatePathForRecalculation()
-		u.facePoint(u.Approach)
-	}
+	// Stan ataku zatwierdzi handleAttackCommand po sprawdzeniu zasięgu i gotowości;
+	// nie wchodzimy w animację walki w momencie zdobycia celu.
+	u.enterState(stateMoving)
+	u.invalidatePathForRecalculation()
+	u.facePoint(u.Approach)
 }
 
 func (u *unit) executeActionBasedOnDistance(bState *battleState) {
@@ -768,27 +791,11 @@ func (u *unit) handleTargetReached() {
 
 	u.clearPath()
 
-	switch u.Command {
-	case cmdUAttack:
-		u.enterState(stateAttacking)
-
-		return // potrzebuję tego tutaj?!
-	case cmdUStealCow:
-		u.enterState(stateStealingCow)
-
+	// Dotarcie do Approach nie gwarantuje, że cel jest w zasięgu (mógł się ruszyć).
+	// Stan akcji zatwierdzi „handler” rozkazu po sprawdzeniu zasięgu i gotowości.
+	if u.Command.isInteraction() {
 		return
-	case cmdUCastSpell:
-		u.enterState(stateCastingSpell)
-
-	case cmdUBuild:
-		u.enterState(stateBuilding)
-
-	case cmdURepair:
-		u.enterState(stateRepairing)
-
-	case cmdBMilking:
-		return // @reminder: próba odkorkowania krów
-	default:
-		u.setIdle()
 	}
+
+	u.setIdle()
 }

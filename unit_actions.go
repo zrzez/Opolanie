@@ -111,18 +111,6 @@ func (u *unit) performMeleeAttack(target *combatTarget, damage uint16, bState *b
 	}
 }
 
-func (u *unit) repair(targetBuilding *building, amount uint16) {
-	if !targetBuilding.repair(amount) {
-		u.setIdleWithReason("naprawa ukończona")
-	}
-}
-
-func (u *unit) build(targetBuilding *building, amount uint16) {
-	if !targetBuilding.build(amount) {
-		u.setIdleWithReason("budowa ukończona")
-	}
-}
-
 // @reminder: najprawdopodobniej objectResolver nie jest prawidłowo użyty i będzie wyrzucony.
 // @reminder: wydaje mi się, że każde „idle” ustawiane wewnątrz tej metody jest zbyteczne.
 // @reminder: jeśli będę chciał dodać nowy czar, to muszę pamiętać o ustawieniu u.faceTarget(target).
@@ -358,7 +346,7 @@ func (u *unit) stealCow(bState *battleState) {
 	//    Dlatego nie zmieniam targetedCow.BelongsTo.Food
 	targetedCow.BelongsTo = nil
 
-	// Udało się więc pastuch wykonał rozkaz, zerujemy
-	u.setIdleWithReason("Krowa skradziona")
+	// Udało się — kradzież wykonana
+	u.enterState(stateStealingCow)
 	u.setActionTimings(actSteal)
 }

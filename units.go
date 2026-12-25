@@ -178,20 +178,10 @@ func (u *unit) determineActiveStateFromCommand() unitState {
 	switch u.Command {
 	case cmdUMove:
 		return stateMoving
-	case cmdUAttack:
-		return stateAttacking
-	case cmdUStealCow:
-		return stateStealingCow
 	case cmdUGraze:
 		return stateGrazing
-	case cmdUBuild:
-		return stateBuilding
-	case cmdURepair:
-		return stateRepairing
-	case cmdUCastSpell:
-		return stateCastingSpell
 	default:
-		return stateIdle
+		return stateWaiting
 	}
 }
 
