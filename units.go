@@ -230,9 +230,7 @@ func (u *unit) prepareForNewCommand(cmdType commandType, target targetReference,
 	u.Target = target
 	u.Approach = approach
 
-	// Jawny rozkaz przerywa bieżącą czynność
-	// @todo: @reminder: tutaj może kryć się błąd oznaczony w u.teleport()
-	u.setRecovery(0, 0)
+	// Nowy rozkaz przerywa bieżącą czynność (Delay=0), ale nie zeruje opóźnień:
 	u.Delay = 0
 
 	u.facePoint(approach)
@@ -328,21 +326,22 @@ const (
 )
 
 // Przerwy do rozpoczęcia ruchu po czynności
+// Wartości dobrane „na oko”, ale powinno być dobrze
 const (
-	moveRecoveryAttack   uint = 40
-	moveRecoveryWork     uint = 40
-	moveRecoverySteal    uint = 40
-	moveRecoveryCast     uint = 40
-	moveRecoveryTeleport uint = 40
+	moveRecoveryAttack   uint = 20
+	moveRecoveryWork     uint = 20
+	moveRecoverySteal    uint = 15
+	moveRecoveryCast     uint = 30
+	moveRecoveryTeleport uint = 30
 )
 
 // Odstępny pomiędzy czynnościami innych niż atak. Ataki korzysta z attackInterval()
+// Wartości dobrane „na oko”, ale powinno być dobrze
 const (
-	workInterval       uint = 25  // @reminder: budowa i naprawa działa
-	stealInterval      uint = 100 // @todo: nie sprawdzałem
-	castShowerInterval uint = 100 // @todo: można natychmiastowo rzucić kolejny czarodziejski czar, nie działa na moje oko
-	teleportInterval   uint = 100 // @todo: wydaje się nie działać.
-	// Mag może teleportować się dużo szybciej niż drwale przy workInterval = 100 pracują
+	workInterval       uint = 25
+	stealInterval      uint = 20
+	castShowerInterval uint = 100
+	teleportInterval   uint = 30
 )
 
 // zwraca odstępny dla poszczególnych czynności.

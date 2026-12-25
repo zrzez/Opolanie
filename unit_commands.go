@@ -120,24 +120,10 @@ func (u *unit) executeStandardUnitCommand(pathfindingBudget int, bState *battleS
 	switch u.Command {
 	case cmdUMove:
 		u.move(pathfindingBudget, bState)
+
 	case cmdUAttack:
-		if u.canAttackTargetFromCurrentPosition(bState) {
-			u.enterState(stateAttacking)
+		u.handleAttackCommand(pathfindingBudget, bState)
 
-			if u.canActNow() {
-				u.attack(bState)
-			}
-
-		} else {
-			u.enterState(stateMoving)
-
-			if approach, err := u.findApproachTileForTarget(u.Target, bState); err == nil {
-				u.Approach = approach
-				u.invalidatePathForRecalculation()
-			}
-
-			u.move(pathfindingBudget, bState)
-		}
 	case cmdUBuild, cmdURepair:
 		u.handleWorkCommand(pathfindingBudget, bState)
 
@@ -146,27 +132,52 @@ func (u *unit) executeStandardUnitCommand(pathfindingBudget int, bState *battleS
 
 	case cmdUIdle, cmdUStop:
 		u.actOnIdle(bState)
+
 	case cmdUStealCow:
-		if u.canAttackTargetFromCurrentPosition(bState) {
-			u.enterState(stateStealingCow)
-
-			if u.canActNow() {
-				u.stealCow(bState)
-			}
-
-		} else {
-			u.enterState(stateMoving)
-
-			if approach, err := u.findApproachTileForTarget(u.Target, bState); err == nil {
-				u.Approach = approach
-				u.invalidatePathForRecalculation()
-			}
-
-			u.move(pathfindingBudget, bState)
-		}
+		u.handleStealCowCommadn(pathfindingBudget, bState)
 
 	default:
 		u.setIdleWithReason("nieobsługiwany rozkaz w executeStandardUnitCommand")
+	}
+}
+
+func (u *unit) handleAttackCommand(pathfindingBudget int, bState *battleState) {
+	if u.canAttackTargetFromCurrentPosition(bState) {
+		u.enterState(stateAttacking)
+
+		if u.canActNow() {
+			u.attack(bState)
+		}
+
+	} else {
+		u.enterState(stateMoving)
+
+		if approach, err := u.findApproachTileForTarget(u.Target, bState); err == nil {
+			u.Approach = approach
+			u.invalidatePathForRecalculation()
+		}
+
+		u.move(pathfindingBudget, bState)
+	}
+}
+
+func (u *unit) handleStealCowCommadn(pathfindingBudget int, bState *battleState) {
+	if u.canAttackTargetFromCurrentPosition(bState) {
+		u.enterState(stateStealingCow)
+
+		if u.canActNow() {
+			u.stealCow(bState)
+		}
+
+	} else {
+		u.enterState(stateMoving)
+
+		if approach, err := u.findApproachTileForTarget(u.Target, bState); err == nil {
+			u.Approach = approach
+			u.invalidatePathForRecalculation()
+		}
+
+		u.move(pathfindingBudget, bState)
 	}
 }
 
@@ -219,7 +230,8 @@ func (u *unit) handleWorkCommand(pathfindingBudget int, bState *battleState) {
 }
 
 func (u *unit) canAttackTargetFromCurrentPosition(bState *battleState) bool {
-	if bState.Board.tiles[u.X][u.Y].isBurning {
+	currentTile := &bState.Board.tiles[u.X][u.Y]
+	if currentTile.isBurning || currentTile.ghostEffect {
 		u.invalidatePathForRecalculation()
 
 		newApproach, err := u.calculateApproachTile(u.Target, bState)
@@ -622,7 +634,8 @@ func (u *unit) actOnIdle(bState *battleState) {
 		return
 	}
 
-	if bState.Board.tiles[u.X][u.Y].isBurning {
+	currentTile := &bState.Board.tiles[u.X][u.Y]
+	if currentTile.isBurning || currentTile.ghostEffect {
 		u.fleeBurningTile(bState)
 
 		return

@@ -290,17 +290,18 @@ func (u *unit) move(pathfindingBudget int, bState *battleState) {
 		return
 	}
 
-	// Krótka przerwa po działaniach (atak, kradzież, czarowanie) blokuje rozpoczęcie ruchu
-	// Jest to inny odstęp czasowy niż po ataku, krótszy.
-	if !u.canMoveNow() {
+	// Krótka przerwa po działaniach (atak, kradzież, czarowanie) blokuje rozpoczęcie ruchu.
+	// Wyjątek: ucieczka z płonącego/nawiedzonego kafelka.
+	currentTile := &bState.Board.tiles[u.X][u.Y]
+	if !u.canMoveNow() && !currentTile.isBurning && !currentTile.ghostEffect {
 		return
 	}
 
 	// Mag się teleportuje jeżeli ma dostatecznie dużo many
 	// @todo: @reminder: mag powinien sprawdzić, czy odległość
 	//        to mniej niż sześć i dopiero wtedy się teleportować.
-	//        Małe odległości → brak teleportu
-	if u.Type == unitMage && u.Mana >= spellCostTeleport && len(u.Path) > 6 {
+	//        Małe odległości → brak teleportu                               ↓↓↓↓↓↓ to raczej nie działa
+	if u.Type == unitMage && u.Mana >= spellCostTeleport && u.canActNow() { // && len(u.Path) > 6 {
 		u.teleport(bState)
 
 		return
