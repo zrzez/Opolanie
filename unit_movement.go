@@ -297,11 +297,10 @@ func (u *unit) move(pathfindingBudget int, bState *battleState) {
 		return
 	}
 
-	// Mag się teleportuje jeżeli ma dostatecznie dużo many
-	// @todo: @reminder: mag powinien sprawdzić, czy odległość
-	//        to mniej niż sześć i dopiero wtedy się teleportować.
-	//        Małe odległości → brak teleportu                               ↓↓↓↓↓↓ to raczej nie działa
-	if u.Type == unitMage && u.Mana >= spellCostTeleport && u.canActNow() { // && len(u.Path) > 6 {
+	// Mag teleportuje się, gdy droga do celu zająłby więcej niż sześć kroków.
+
+	if u.Type == unitMage && !currentTile.isBurning && !currentTile.ghostEffect &&
+		u.Mana >= spellCostTeleport && !u.approachReachableOnFoot(bState.Board) {
 		u.teleport(bState)
 
 		return
@@ -387,4 +386,78 @@ func (u *unit) approachIsSafe(board *boardData) bool {
 	currentApproachTile := &board.tiles[u.Approach.X][u.Approach.Y]
 
 	return !currentApproachTile.isBurning && !currentApproachTile.ghostEffect
+}
+
+// Próg kroków marszu: powyżej niego mag się teleportuje, poniżej idzie pieszo.
+const teleportWalkThreshold = 6
+
+// Sprawdza za pomocą BFS, czy mag może przejść się do celu zamiast teleportować.
+// Do sześciu kroków (teleportWalkThreshold) musi iść z buta. Powyżej może czarować.
+func (u *unit) approachReachableOnFoot(board *boardData) bool {
+	var mageCheckedTiles [13][13]bool
+	mageCheckedTiles[6][6] = true // bieżące położenie maga
+
+	tilesToCheck := make([]tileSearchState, 0, 169)
+	tilesToCheck = append(tilesToCheck, tileSearchState{x: int8(u.X), y: int8(u.Y), steps: 0})
+
+	for len(tilesToCheck) > 0 {
+		currentTilePosition := tilesToCheck[0]
+		tilesToCheck = tilesToCheck[1:]
+
+		// Dotarliśmy do celu pieszo, więc teleport nie jest potrzebny
+		if currentTilePosition.x == int8(u.Approach.X) && currentTilePosition.y == int8(u.Approach.Y) {
+			return true
+		}
+
+		// jeśli zaszliśmy za daleko, to pomijamy
+		if currentTilePosition.steps >= teleportWalkThreshold {
+			continue
+		}
+
+		nextSteps := currentTilePosition.steps + 1
+
+		for columnStep := int8(-1); columnStep <= 1; columnStep++ {
+			for rowStep := int8(-1); rowStep <= 1; rowStep++ {
+				// jeśli jesteśmy na miejscu szukającego maga, to pomijamy
+				if rowStep == 0 && columnStep == 0 {
+					continue
+				}
+
+				// Współrzędne kafelka na planszy; bezwzględna współrzędna
+				globalX := currentTilePosition.x + rowStep
+				globalY := currentTilePosition.y + columnStep
+
+				// Współrzędna względem maga; pilnuje, czy wychodzimy poza kwadrat 13na13
+				localX := globalX - int8(u.X) + 6
+				localY := globalY - int8(u.Y) + 6
+
+				// Ograniczenie aby nie wyjść poza przeszukiwany obszar
+				if localX < 0 || localX >= 13 || localY < 0 || localY >= 13 {
+					continue
+				}
+
+				// Już odwiedzone kafelki pomijamy
+				if mageCheckedTiles[localX][localY] {
+					continue
+				}
+
+				// Oznaczamy kafelek jako odwiedzony
+				mageCheckedTiles[localX][localY] = true
+
+				// Sprawdzenie, czy można na nim stanąć. Mag omija ogień i duchy
+				// @reminder: krowa nie pomija duchów, bo „nie rozumie” czarów.
+				if !board.isValidWalkableTile(globalX, globalY) ||
+					board.tiles[globalX][globalY].isBurning ||
+					board.tiles[globalX][globalY].ghostEffect {
+
+					continue
+				}
+
+				// Dodajemy wyłącznie kafelki przechodnie i mieszczące się w planszy
+				tilesToCheck = append(tilesToCheck, tileSearchState{x: globalX, y: globalY, steps: nextSteps})
+			}
+		}
+	}
+
+	return false
 }

@@ -508,8 +508,8 @@ func findReachableGrass(u *unit, bState *battleState) (point, bool) {
 }
 
 type tileSearchState struct {
-	x, y     int8
-	cowSteps int8
+	x, y  int8
+	steps int8
 }
 
 type categorizedGrass struct {
@@ -526,18 +526,18 @@ func findReachableGrassBFS(u *unit, bState *battleState, maxCowSteps int8) categ
 	cowCheckedTiles[3][3] = true // bieżące położenie krowy
 
 	tilesToCheck := make([]tileSearchState, 0, 49)
-	tilesToCheck = append(tilesToCheck, tileSearchState{x: int8(u.X), y: int8(u.Y), cowSteps: 0})
+	tilesToCheck = append(tilesToCheck, tileSearchState{x: int8(u.X), y: int8(u.Y), steps: 0})
 
 	for len(tilesToCheck) > 0 {
 		currentTilePosition := tilesToCheck[0]
 		tilesToCheck = tilesToCheck[1:]
 
 		// jeśli zaszliśmy za daleko, to pomijamy
-		if currentTilePosition.cowSteps >= maxCowSteps {
+		if currentTilePosition.steps >= maxCowSteps {
 			continue
 		}
 
-		nextCowSteps := currentTilePosition.cowSteps + 1
+		nextCowSteps := currentTilePosition.steps + 1
 
 		for columnStep := int8(-1); columnStep <= 1; columnStep++ {
 			for rowStep := int8(-1); rowStep <= 1; rowStep++ {
@@ -601,7 +601,7 @@ func findReachableGrassBFS(u *unit, bState *battleState, maxCowSteps int8) categ
 				}
 
 				// Dodajemy wyłącznie kafelki przechodnie i mieszczące się w planszy
-				tilesToCheck = append(tilesToCheck, tileSearchState{x: globalX, y: globalY, cowSteps: nextCowSteps})
+				tilesToCheck = append(tilesToCheck, tileSearchState{x: globalX, y: globalY, steps: nextCowSteps})
 			}
 		}
 	}
