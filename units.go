@@ -148,7 +148,7 @@ func (u *unit) canMoveNow() bool {
 	return u.moveRecovery == 0
 }
 
-// enterState jest jedynym punktem przejścia stanu jednostki nie będącej krową (je dodam później).
+// enterState jest jedynym punktem zmiany stanu jednostki.
 func (u *unit) enterState(unitNewState unitState) {
 	if u.State == unitNewState {
 		return
@@ -160,13 +160,14 @@ func (u *unit) enterState(unitNewState unitState) {
 	u.AnimationFrame = 0
 
 	switch unitNewState {
-	case stateAttacking, stateStealingCow, stateBuilding, stateRepairing, stateCastingSpell:
+	case stateAttacking, stateStealingCow, stateBuilding, stateRepairing, stateCastingSpell, stateGrazing, stateMilking:
 		u.clearPath()
 		u.Delay = u.MaxDelay
 	case stateIdle:
 		u.clearPath()
-	case stateMoving, stateWaiting:
-		// Ruch się nie skończył więc nie robię u.clearPath()
+	case stateMoving, stateWaiting, stateWaitingForMilking:
+		// Ruch/czekanie nie czyści ścieżki. stateWaitingForMilking to cierpliwe
+		// czekanie na zwolnienie się miejsca dojenia
 	}
 }
 
@@ -178,8 +179,6 @@ func (u *unit) determineActiveStateFromCommand() unitState {
 	switch u.Command {
 	case cmdUMove:
 		return stateMoving
-	case cmdUGraze:
-		return stateGrazing
 	default:
 		return stateWaiting
 	}
@@ -191,7 +190,7 @@ func (ut unitType) canDamagePalisades() bool {
 
 func (ct commandType) isInteraction() bool {
 	switch ct {
-	case cmdUAttack, cmdUBuild, cmdURepair, cmdBPlaceConstruction, cmdUCastSpell, cmdUStealCow:
+	case cmdUAttack, cmdUBuild, cmdURepair, cmdBPlaceConstruction, cmdUCastSpell, cmdUStealCow, cmdUGraze, cmdUMilking:
 		return true
 	default:
 		return false
@@ -313,6 +312,8 @@ const (
 	actSteal
 	actCastShower
 	actTeleport
+	actGraze
+	actMilking
 )
 
 // Przerwy do rozpoczęcia ruchu po czynności
@@ -323,31 +324,39 @@ const (
 	moveRecoverySteal    uint = 15
 	moveRecoveryCast     uint = 30
 	moveRecoveryTeleport uint = 30
+	moveRecoveryGraze    uint = 20
+	moveRecoveryMilking  uint = 20
 )
 
-// Odstępny pomiędzy czynnościami innych niż atak. Ataki korzysta z attackInterval()
+// Odstępy pomiędzy czynnościami innymi niż atak. Ataki korzysta z attackInterval()
 // Wartości dobrane „na oko”, ale powinno być dobrze
 const (
 	workInterval       uint = 25
 	stealInterval      uint = 20
 	castShowerInterval uint = 100
 	teleportInterval   uint = 30
+	grazeInterval      uint = 30
+	milkingInterval    uint = 10
 )
 
-// zwraca odstępny dla poszczególnych czynności.
+// Zwraca odstępy dla poszczególnych czynności.
 // delay, czas pomiędzy działaniami (naprawa-przerwa-naprawa), czas do ruchu (rzucenie czaru-ruch)
 func (u *unit) timingsFor(kind actionKind) (uint16, uint, uint) {
 	switch kind {
 	case actRepair, actBuild:
-		return 10, workInterval, moveRecoveryWork
+		return u.MaxDelay, workInterval, moveRecoveryWork
 	case actSteal:
-		return 10, stealInterval, moveRecoverySteal
+		return u.MaxDelay, stealInterval, moveRecoverySteal
 	case actCastShower:
-		return 12, castShowerInterval, moveRecoveryCast
+		return u.MaxDelay, castShowerInterval, moveRecoveryCast
 	case actTeleport:
-		return 12, teleportInterval, moveRecoveryTeleport
+		return u.MaxDelay, teleportInterval, moveRecoveryTeleport
+	case actGraze:
+		return u.MaxDelay, grazeInterval, moveRecoveryGraze
+	case actMilking:
+		return u.MaxDelay, milkingInterval, moveRecoveryMilking
 	default:
-		return 10, workInterval, moveRecoveryWork
+		return u.MaxDelay, workInterval, moveRecoveryWork
 	}
 }
 

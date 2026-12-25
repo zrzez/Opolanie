@@ -97,7 +97,7 @@ func healingShrine(bState *battleState) {
 			}
 
 			if u.Type != unitUnknown && u.MaxMana > 0 && u.Mana < u.MaxMana {
-				u.increaseManaUnit(5)
+				u.increaseManaUnit(1)
 			}
 		}
 	}

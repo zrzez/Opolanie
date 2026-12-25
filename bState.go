@@ -336,12 +336,7 @@ func (bState *battleState) initUnit(unitType unitType, x, y uint8, newUnitID uni
 	newUnit.AnimationType = animationWalk
 	newUnit.Direction = rl.NewVector2(0, 1)
 	newUnit.Wounds = make([]wound, 0, maxWoundsCount)
-
-	if newUnit.Type != unitCow {
-		newUnit.Command = cmdUIdle
-	} else {
-		newUnit.Command = cmdUGraze
-	}
+	newUnit.Command = cmdUIdle
 
 	stats, ok := unitDefs[unitType]
 	if ok {

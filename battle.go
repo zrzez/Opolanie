@@ -568,12 +568,9 @@ func (bState *battleState) updateUnit(u *unit) {
 		return
 	}
 
-	// 2. Tymczasowo wyłączam krowy z tego, bo mają
-	// własną maszynę stanów skończonych
-	if u.Type != unitCow {
-		u.handleWaitingToActiveTransition()
-		u.handleMovementTargetReached(bState)
-	}
+	// 2. Przejścia oczekujące i dotarcie do celu
+	u.handleWaitingToActiveTransition()
+	u.handleMovementTargetReached(bState)
 
 	// 3. Wykon rozkazów
 	u.executeCommandAction(pathfindingBudget, bState)

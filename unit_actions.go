@@ -126,7 +126,7 @@ func (u *unit) castSpell(pathfindingBudget int, bState *battleState) {
 		if u.castMagicShield() {
 			u.setIdleWithReason("czarodziejska tarcza rzucona")
 		} else {
-			u.Delay = u.MaxDelay
+			u.setIdleWithReason("nieudane rzucenie magicznej tarczy")
 		}
 
 	case spellMagicSight:

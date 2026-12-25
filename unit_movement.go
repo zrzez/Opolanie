@@ -313,7 +313,7 @@ func (u *unit) move(pathfindingBudget int, bState *battleState) {
 }
 
 func (u *unit) handleMovementTargetReached(bState *battleState) {
-	if u.Command == cmdBMilking {
+	if u.Command == cmdUMilking {
 		return
 	}
 	// @todo: ogarnij, czy nie powinienem Target.position zastąpić u.Approach

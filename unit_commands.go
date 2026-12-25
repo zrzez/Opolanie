@@ -87,30 +87,14 @@ func (u *unit) applyCommandState(command commandType) {
 	case cmdUStop:
 		u.enterState(stateIdle)
 		u.Command = cmdUIdle
-	case cmdUGraze:
-		// @reminder: krów jeszcze nie ruszam.
-		u.State = stateGrazing
-		u.setAnimationType()
-		u.Delay = u.MaxDelay
-	case cmdBMilking:
-		// u.State = stateMilking
 	default:
 		u.setIdleWithReason("nieobsługiwany rozkaz w applyCommandState")
 	}
 }
 
 func (u *unit) executeCommandAction(pathfindingBudget int, bState *battleState) {
-	switch u.Type {
-	case unitCow:
-		u.handleCowBehavior(pathfindingBudget, bState)
-	default:
-		u.executeStandardUnitCommand(pathfindingBudget, bState)
-	}
-}
-
-func (u *unit) executeStandardUnitCommand(pathfindingBudget int, bState *battleState) {
 	switch u.Command {
-	case cmdUMove:
+	case cmdUMove, cmdUFlee:
 		u.move(pathfindingBudget, bState)
 
 	case cmdUAttack:
@@ -122,14 +106,20 @@ func (u *unit) executeStandardUnitCommand(pathfindingBudget int, bState *battleS
 	case cmdUCastSpell:
 		u.castSpell(pathfindingBudget, bState)
 
-	case cmdUIdle, cmdUStop:
-		u.actOnIdle(bState)
-
 	case cmdUStealCow:
 		u.handleStealCowCommadn(pathfindingBudget, bState)
 
+	case cmdUGraze:
+		u.handleGrazeCommand(pathfindingBudget, bState)
+
+	case cmdUMilking:
+		u.handleMilkingCommand(pathfindingBudget, bState)
+
+	case cmdUIdle, cmdUStop:
+		u.actOnIdle(bState)
+
 	default:
-		u.setIdleWithReason("nieobsługiwany rozkaz w executeStandardUnitCommand")
+		u.setIdleWithReason("nieobsługiwany rozkaz w executeCommandAction")
 	}
 }
 
@@ -298,6 +288,14 @@ func (u *unit) calculateDistanceToTarget(target *combatTarget) uint8 {
 }
 
 func (u *unit) calculateApproachTile(targetRef targetReference, bState *battleState) (point, error) {
+	// Krowa staje NA trawie a nie obok. Ma swoje „podejście”.
+	switch u.Command {
+	case cmdUGraze:
+		return targetRef.Position, nil
+	case cmdUMilking:
+		return u.findBestMilkingApproach(bState), nil
+	}
+
 	if u.CurrentSpell != spellNone {
 		if target, err := bState.resolveTarget(targetRef); err == nil &&
 			u.canInteractFromCurrentTile(target, bState.Board) {
@@ -647,8 +645,13 @@ func (u *unit) executeActionBasedOnDistance(bState *battleState) {
 	u.executeActionByDistance(distance)
 }
 
-// @reminder: dla bezczynnych jednostek. Nie powinna się sama zadaniować.
 func (u *unit) actOnIdle(bState *battleState) {
+	if u.Type == unitCow {
+		u.evaluateCowDecision(bState)
+
+		return
+	}
+
 	if !u.canActOnIdle() {
 		return
 	}
@@ -785,14 +788,14 @@ func (u *unit) handleBuildingTarget(targetedBuilding *building, bState *battleSt
 }
 
 func (u *unit) handleTargetReached() {
-	if u.Command == cmdBMilking {
+	if u.Command == cmdUMilking {
 		return
 	}
 
 	u.clearPath()
 
 	// Dotarcie do Approach nie gwarantuje, że cel jest w zasięgu (mógł się ruszyć).
-	// Stan akcji zatwierdzi „handler” rozkazu po sprawdzeniu zasięgu i gotowości.
+	// Stan akcji zatwierdzi „handler” rozkazu po sprawdzeniu zasięgu i gotowości
 	if u.Command.isInteraction() {
 		return
 	}

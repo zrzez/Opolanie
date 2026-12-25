@@ -115,13 +115,13 @@ const (
 	cmdUBuild     // Praca jednostki na budowie
 	cmdURepair    // Praca jednostki przy naprawie budynku
 	cmdUStealCow  // Kradzież krów, tylko dla pastuchów
+	cmdUMilking   // Bycie dojonym
 	// ↑↑↑↑ Powyżej tego komentarza tylko rozkazy
 	// ↑↑↑↑ dla jednostek
 	cmdDelimiter
 	// ↓↓↓↓ Poniżej tego komentarza tylko rozkazy
 	// ↓↓↓↓ dla budynków
 	cmdBProduce           // Wytwarzaj
-	cmdBMilking           // Dój krowę
 	cmdBPlaceConstruction // Budowa
 )
 
@@ -180,6 +180,12 @@ const (
 	// Ile naprawia drwal jednym uderzeniem.
 	repairAmountPlayer uint16 = 2
 	repairAmountAI     uint16 = 5
+)
+
+const (
+	milkingSpeed         uint8 = 10 // dawka mleka na jedno dojenie
+	milkGainHealthyGrass       = 13 // ile zyskuje mleka jedząc pełną trawę
+	milkGainGrazedGrass        = 7  // ile mleka zyskuje jedząc nadgryzioną trawę
 )
 
 const (
