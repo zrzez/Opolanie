@@ -751,7 +751,10 @@ func drawUnitInterface(renderUnit *unit, bState *battleState) {
 			drawManaBar(screenX, screenY, renderUnit)
 		}
 
-		if renderUnit.Type == unitCow {
+		// @reminder: Porównanie właściciela do colorRed jest najprostszym sposobem
+		// na sprawdzenie, czy to jednostka gracza. Później będę ujednolicać
+		// podejście w reszcie kodu.
+		if renderUnit.Type == unitCow && renderUnit.Owner == colorRed {
 			drawMilkBar(screenX, screenY, renderUnit)
 		}
 	}
