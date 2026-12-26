@@ -12,41 +12,38 @@ const palisadeStrategicBuildingProximity = 10
 // przetwarzaniem rozkazów przez jednoski.
 
 func (u *unit) addUnitCommand(cmd *command, bState *battleState) {
-	// ŁATANIE DZIURY W KOMPLETOWANIU ROZKAZÓW DLA JEDNOSTEK
-	// @reminder: Łatanie dziury w kompletowaniu rozkazów dla jednostek
-	// @todo: ogarnij to łatanie, bo nie powinno to tutaj być! - 02.07.2026
+	if cmd == nil {
+		return
+	}
+
+	switch cmd.ActionType {
+	case cmdUAttack:
+		target, err := bState.resolveTarget(cmd.Target)
+		if err != nil || !u.canAttack(target) {
+			return
+		}
+
+	case cmdUStealCow:
+		if u.Type != unitShepherd {
+			return
+		}
+	}
+
 	u.CurrentSpell = cmd.Spell
 	u.AllowFriendlyFire = cmd.FriendlyFire
 
 	var approach point
-
 	if cmd.ActionType.isInteraction() {
 		var err error
-
 		approach, err = u.calculateApproachTile(cmd.Target, bState)
 		if err != nil {
 			u.setIdleWithReason("cel nieosiągalny")
-
 			return
 		}
 	} else {
-		// Nie wymaga interakcji, np. cmdMove, to cel jest miejscem w które się udajemy
 		approach = cmd.Target.Position
 	}
 
-	// ! tutaj się zastanawiam, co zrobić
-	if cmd.ActionType == cmdUAttack {
-		target, err := bState.resolveTarget(cmd.Target)
-		if err != nil {
-			return
-		}
-
-		if !u.canAttack(target) {
-			return
-		}
-	}
-
-	// Przekazujemy cel oraz podejście
 	u.prepareForNewCommand(cmd.ActionType, cmd.Target, approach)
 	u.applyCommandState(cmd.ActionType)
 }
@@ -59,7 +56,7 @@ func (u *unit) setIdleWithReason(reason string) {
 	u.clearPath()
 	u.AllowFriendlyFire = false
 
-	// 25.04.2026 dodaję czyszczenie celu, bo powoduje niespójność w stanie
+	// Dodaję czyszczenie celu, bo powoduje niespójność w stanie
 	// bez tego jednostka jednocześnie jest bezczynna, jak i ma cel do ataku!
 	u.Target = targetReference{}
 	u.Approach = point{}
@@ -377,21 +374,22 @@ func (u *unit) findApproachTileForTarget(targetRef targetReference, bState *batt
 
 // Sprawdza, czy jednostka może zaatakować wybrany cel.
 func (u *unit) canAttack(target *combatTarget) bool {
+	if u.Type.isHarmless() {
+		return false
+	}
+
 	switch {
+	case target.unit != nil:
+		// Nie możemy okaleczyć samego siebie
+		return target.unit.Exists && target.unit.ID != u.ID
+
+	case target.building != nil:
+		return canAttackBuilding(u.Type, target.building)
+
 	case target.tile != nil:
 		// Pole z drzewem, sprawdzamy, czy możemy je niszczyć
 		return target.tile.isTree() && u.canDamageTree(target.tile)
 
-	case target.unit != nil:
-		// Nie możemy okaleczyć samego siebie
-		if u.Type == unitShepherd {
-			// Pastuj jest niegroźny
-			return false
-		}
-
-		return target.unit.Exists && target.unit.ID != u.ID
-	case target.building != nil:
-		return canAttackBuilding(u.Type, target.building)
 	default:
 		// Wydaje się, że cel nie istnieje
 		return false
@@ -401,19 +399,27 @@ func (u *unit) canAttack(target *combatTarget) bool {
 // Sprawdza, czy jednostka może zaatakować wybrany budynek.
 func canAttackBuilding(attackerType unitType, targetBuilding *building) bool {
 	switch {
-	// @reminder: ten przypadek obsługuje ukończone mosty.
 	case !targetBuilding.Exists:
+		// @reminder: ten przypadek obsługuje ukończone mosty.
 		return false
-	case attackerType == unitMage || attackerType == unitShepherd:
+
+	case attackerType == unitMage || attackerType.isHarmless():
 		return false
+
 	case targetBuilding.Type == buildingPalisade && !attackerType.canDamagePalisades():
 		return false
+
 	default:
 		return true
 	}
 }
 
 func (u *unit) validateAttackTarget(target *combatTarget) error {
+	// Bezpiecznik: executeActionByDistance ustawia cmdUAttack z pominięciem addUnitCommand.
+	if !u.canAttack(target) {
+		return fmt.Errorf("ten typ jednostki nie może zaatakować tego celu")
+	}
+
 	isFriendly := (target.unit != nil && target.unit.Owner == u.Owner) ||
 		(target.building != nil && target.building.Owner == u.Owner)
 

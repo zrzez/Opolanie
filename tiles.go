@@ -353,18 +353,24 @@ func (t *tile) ghost(ghostDamage uint16, bState *battleState) {
 
 // Służy do zwrócenia ID celu z danego kafelka
 // @reminder: zwracanie właściciela „zero” jako brak będzie pewnie kłopotliwe.
-// @todo: do przebudowy
 func (t *tile) getTargetFromTile() (targetID objectID, targetOwner PlayerID) {
-	if t.unit != nil {
+	switch {
+	case t.unit.isAlive():
 		return objectID(t.unit.ID), t.unit.Owner
-	} else if t.building != nil {
+	case t.building.isAlive():
 		return objectID(t.building.ID), t.building.Owner
+	default:
+		return 0, 0
 	}
-
-	return 0, 0
 }
 
-// Właśnie dodałem, myślę, że przyda się w resolveUnitClickCommand, input.go – 19.12.2026
 func (t *tile) combatTarget() combatTarget {
-	return combatTarget{unit: t.unit, building: t.building, tile: t}
+	switch {
+	case t.unit.isAlive():
+		return combatTarget{unit: t.unit}
+	case t.building.isAlive():
+		return combatTarget{building: t.building}
+	default:
+		return combatTarget{tile: t}
+	}
 }

@@ -184,8 +184,8 @@ const (
 
 const (
 	milkingSpeed         uint8 = 10 // dawka mleka na jedno dojenie
-	milkGainHealthyGrass       = 13 // ile zyskuje mleka jedząc pełną trawę
-	milkGainGrazedGrass        = 7  // ile mleka zyskuje jedząc nadgryzioną trawę
+	milkGainHealthyGrass uint8 = 13 // ile zyskuje mleka jedząc pełną trawę
+	milkGainGrazedGrass  uint8 = 7  // ile mleka zyskuje jedząc nadgryzioną trawę
 )
 
 const (

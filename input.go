@@ -82,74 +82,44 @@ func clearEdges(iState inputState) inputState {
 func handleGameUIClicks(iState inputState, bState *battleState, pState *programState) bool {
 	virtualMouse := iState.MousePosition
 
-	// 1. Najpierw sprawdzamy minimapę (to kluczowe, by nie klikać "przez" nią)
 	if handleMinimapInteraction(iState, bState, pState) {
 		return true
 	}
 
-	// 2. Obsługa kliknięć w przyciski akcji (panel boczny)
-	// @todo: wydaje mi się, ze odwrócenie warunków powinno wypłaszyć tego ifoludka.
 	if iState.IsLeftMouseButtonPressed {
-		// Sprawdzamy każdy z 5 przycisków
 		for btnIndex := range uiActionMaxButtons {
 			action := bState.UI.CurrentActions[btnIndex]
-
-			// Pomijamy wyłączone przyciski
 			if !action.IsActive {
 				continue
 			}
-
 			rect := bState.UI.ActionButtons[btnIndex]
 			if rl.CheckCollisionPointRec(virtualMouse, rect) {
-				cmdCopy := action.Cmd // @reminder: rzekomo potrzebne aby nie utracić wskaźnika… no nie wiem 28.06.2026
-
+				cmdCopy := action.Cmd
 				if action.State == mouseStateNormal {
-					// rozkazy natychmiastowe wysyłamy
 					bState.HumanPlayerState.setCommand(&cmdCopy, bState)
 				} else {
-					// rokazy inne niż natychmiastowe musimy dokończyć
-					// zbieramy z obecnego tyknięcia do bState do dłuższego przetworzenia
 					bState.PendingCommand = &cmdCopy
 					bState.MouseState = action.State
 
-					// @reminder: Czyścimy bieżący rozkaz, aby nie przeszkadzał w dokończeniu
-					//   wykonywania obecnego rozkazu.
-					// @reminder: Dałem po przełączniku, żeby domyślny przypadek w przełączniku
-					//   miał szansę zadziałać.
-					action.Cmd = command{}
-
-					// Na podstawie stanu kursora ustalamy, jak rozumieć kliknięcie
 					switch action.State {
 					case mouseStatePlaceConstruction:
 						bState.CurrentMessage.text = "Wskaż miejsce"
 						bState.CurrentMessage.duration = 60
-
 					case mouseStateWorking:
 						bState.CurrentMessage.text = "Wskaż budynek do naprawy"
 						bState.CurrentMessage.duration = 60
-
 					case mouseStateCasting:
-						bState.CurrentCommands[0] = action.Cmd
 						bState.CurrentMessage.text = "Wskaż cel czaru"
 						bState.CurrentMessage.duration = 60
-
 					default:
-						// Nigdy nie powinno się wydarzyć, bo czyścimy actionCmd.
-						// Wysyłamy je bezpośrednio do kolejki rozkazów.
-						bState.CurrentCommands[0] = action.Cmd
-
-						// bezpiecznik na wypadek gdybym coś przeoczył
 						bState.MouseState = mouseStateNormal
 					}
 				}
-
 				return true
 			}
 		}
-
 		return true
 	}
-
 	return false
 }
 
@@ -356,122 +326,114 @@ func handleBoardInitialChecks(iState inputState, bState *battleState, pState *pr
 	return false, tileX, tileY
 }
 
-// Odpowiada za ustawienie odpowiedniego rozkazu dla jednostki jeśli użyto prawego przycisku myszy.
-// @todo: zmienić sygnaturę, bo mogę wskazywać wybrany kafelek a nie współrzędne same
 func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY uint8) (clickHandled bool) {
 	if !iState.IsRightMouseButtonPressed {
 		return false
 	}
-
 	if bState.MouseState > mouseStateNormal {
 		bState.MouseState = mouseStateNormal
 		bState.PendingCommand = nil
 		bState.DragContext.IsActive = false
 		bState.CurrentMessage.text = "Anulowano"
 		bState.CurrentMessage.duration = 30
-
 		return true
 	}
-
 	selectedUnits := bState.getSelectedUnits()
 	if len(selectedUnits) == 0 {
 		return false
 	}
-
 	targetedTile := &bState.Board.tiles[tileX][tileY]
 
-	var targetRef targetReference
-	targetRef.Position = point{X: tileX, Y: tileY}
-
-	if targetedTile.unit != nil {
-		targetRef.Kind = targetUnit
-		targetRef.ID = uint(targetedTile.unit.ID)
-	} else if targetedTile.building != nil {
-		targetRef.Kind = targetBuilding
-		targetRef.ID = uint(targetedTile.building.ID)
-	} else {
-		targetRef.Kind = targetTile
+	target := targetedTile.combatTarget()
+	targetRef := targetReference{Position: point{X: tileX, Y: tileY}, Kind: targetTile}
+	switch {
+	case target.unit != nil:
+		targetRef.Kind, targetRef.ID = targetUnit, uint(target.unit.ID)
+	case target.building != nil:
+		targetRef.Kind, targetRef.ID = targetBuilding, uint(target.building.ID)
 	}
 
 	anyCommandValid := false
-
-	// Pętla per jednostka - tutaj decyduje się podział na atak i kradzież
 	for _, u := range selectedUnits {
 		cmdType, isCommandValid := resolveUnitRightClickCommand(u, targetedTile, bState, iState)
-
-		if isCommandValid {
-			anyCommandValid = true
-		} else {
+		if !isCommandValid {
 			continue
 		}
-
+		anyCommandValid = true
 		cmd := command{
 			ActionType:   cmdType,
 			ExecutorID:   objectID(u.ID),
 			Target:       targetRef,
 			FriendlyFire: iState.IsCtrlKeyDown,
 		}
-
 		bState.HumanPlayerState.setCommand(&cmd, bState)
 	}
 
-	// Komunikat wyświetla się TYLKO jeśli nikt z grupy nie mógł wykonać akcji
-	if !anyCommandValid && isTreeStump(targetedTile.textureID) {
-		bState.CurrentMessage.text = "Zaznaczone jednostki nie mogą atakować drzew!"
-		bState.CurrentMessage.duration = 60
+	if !anyCommandValid {
+		switch {
+		case targetedTile.isStandingTree():
+			bState.CurrentMessage.text = "Zaznaczone jednostki nie mogą atakować drzew!"
+			bState.CurrentMessage.duration = 60
+		case !targetedTile.isWalkable && target.unit == nil && target.building == nil:
+			bState.CurrentMessage.text = "Nieprzechodnie!"
+			bState.CurrentMessage.duration = 60
+		}
 	}
-
 	return true
 }
 
-// Odpowiada za dopasowanie rozkazu dla jednostki do okoliczności na planszy.
 func resolveUnitRightClickCommand(u *unit, targetTile *tile, bState *battleState, iState inputState,
 ) (cmdType commandType, isCommandValid bool) {
-	cmdType = cmdUMove
-	isCommandValid = true
 
-	// Wyprowadzamy dane z combatTarget
 	target := targetTile.combatTarget()
-	targetID, targetOwner := targetTile.getTargetFromTile()
+	_, targetOwner := targetTile.getTargetFromTile()
+	hasObject := target.unit != nil || target.building != nil
 
 	switch {
-	// 0. Chodzenie po zniszczonej palisadzie
+	// 0. Wyrwa w palisadzie: kafelek przechodni
 	case target.building != nil && target.building.Type == buildingPalisade && target.building.IsUnderConstruction:
-		cmdType = cmdUMove
+		return cmdUMove, true
 
-	// 1. Pastuch kradnie wrogą krowę
-	case u.Type == unitShepherd && target.unit != nil && target.unit.Type == unitCow && target.unit.Owner != bState.PlayerID:
-		cmdType = cmdUStealCow
+	// 1. Pastuch kradnie wrogą krowę.
+	case u.Type == unitShepherd && target.unit != nil &&
+		target.unit.Type == unitCow && target.unit.Owner != bState.PlayerID:
+		return cmdUStealCow, true
 
-	// 2. Atak na wrogie jednostki i budynki
-	case targetID != 0 && (targetOwner != bState.PlayerID || iState.IsCtrlKeyDown):
-		cmdType = cmdUAttack
-
-	// 3. Ścinanie drzewa
-	case isTreeStump(targetTile.textureID):
-		if u.canDamageTree(targetTile) {
-			cmdType = cmdUAttack
-		} else {
-			isCommandValid = false
-		}
-
-	// 4. Nasz drwal najeżdża na naszą budowę
-	case u.Type == unitAxeman && target.building != nil && targetOwner == bState.PlayerID:
+	// 2. Drwal: budowa/naprawa. Przed przypadkiem atakowania, bo most jest colorNone.
+	case !iState.IsCtrlKeyDown && u.Type == unitAxeman && target.building != nil &&
+		(targetOwner == bState.PlayerID || target.building.Type == buildingBridge):
 		switch {
 		case target.building.IsUnderConstruction:
-			cmdType = cmdUBuild
+			return cmdUBuild, true
 		case target.building.HP < target.building.MaxHP:
-			cmdType = cmdURepair
+			return cmdURepair, true
 		}
+		return cmdUIdle, false
 
-	// 5. Nieudane wydanie rozkazu pójścia w jakieś miejsce
+	// 3. Atak.
+	case hasObject && (targetOwner != bState.PlayerID || iState.IsCtrlKeyDown):
+		if u.canAttack(&target) {
+			return cmdUAttack, true
+		}
+		return cmdUIdle, false
+
+	// 4. Drzewo.
+	case targetTile.isStandingTree():
+		if u.canDamageTree(targetTile) {
+			return cmdUAttack, true
+		}
+		return cmdUIdle, false
+
+	// 5. Obiekt, którego ta jednostka nie może ruszyć.
+	case hasObject:
+		return cmdUIdle, false
+
+	// 6. Puste pole nieprzechodnie.
 	case !targetTile.isWalkable:
-		bState.CurrentMessage.text = "Nieprzechodnie!"
-		bState.CurrentMessage.duration = 60
-		isCommandValid = false
+		return cmdUIdle, false
 	}
 
-	return cmdType, isCommandValid
+	return cmdUMove, true
 }
 
 const dragThresholdPixels float32 = 3.0
@@ -492,21 +454,17 @@ func handleMouseStatePlacingConstruction(tileX, tileY uint8, bState *battleState
 
 func handleMouseStateWorking(tileX, tileY uint8, bState *battleState, iState inputState) {
 	cmd := bState.PendingCommand
-
 	if cmd == nil {
 		return
 	}
 
 	targetedBuilding := bState.Board.tiles[tileX][tileY].building
-
 	if targetedBuilding == nil {
 		bState.CurrentMessage.text = "Wskaż budynek! "
 		bState.CurrentMessage.duration = 30
-
 		return
 	}
 
-	// Trzeba wreszcie określić, czy naprawa, czy budowa
 	switch {
 	case targetedBuilding.IsUnderConstruction:
 		cmd.ActionType = cmdUBuild
@@ -517,11 +475,9 @@ func handleMouseStateWorking(tileX, tileY uint8, bState *battleState, iState inp
 		bState.CurrentMessage.duration = 60
 		bState.PendingCommand = nil
 		bState.MouseState = mouseStateNormal
-
 		return
 	}
 
-	// Określiliśmy co dokładnie robić, dobieramy brakujące dane
 	cmd.Target = targetReference{
 		Kind:     targetBuilding,
 		ID:       uint(targetedBuilding.ID),
@@ -529,10 +485,23 @@ func handleMouseStateWorking(tileX, tileY uint8, bState *battleState, iState inp
 	}
 	cmd.FriendlyFire = iState.IsCtrlKeyDown
 
-	// Całkowity rozkaz idzie do węzła
-	bState.HumanPlayerState.setCommand(cmd, bState)
+	// Budowa i naprawa dotyczy wyłącznie drwali. Wysyłamy tylko do nich,
+	// Inaczej inne jednostki zgłąszałyby nieprawdziwe trudności.
+	anyRecipient := false
+	for _, u := range bState.getSelectedUnits() {
+		if u.Type != unitAxeman {
+			continue
+		}
+		anyRecipient = true
+		unitCmd := *cmd
+		unitCmd.ExecutorID = objectID(u.ID)
+		bState.HumanPlayerState.setCommand(&unitCmd, bState)
+	}
+	if !anyRecipient {
+		bState.CurrentMessage.text = "Ten rodzaj jednostki nie może naprawiać!"
+		bState.CurrentMessage.duration = 60
+	}
 
-	// Czyścimy po przekazaniu
 	bState.PendingCommand = nil
 	bState.MouseState = mouseStateNormal
 }
@@ -976,54 +945,22 @@ func handleMinimapLeftMouse(iState inputState, bState *battleState, minimapRect 
 	return false
 }
 
-func handleMinimapRightMouse(
-	iState inputState,
-	bState *battleState,
-	minimapRect rl.Rectangle,
-) bool {
+func handleMinimapRightMouse(iState inputState, bState *battleState, minimapRect rl.Rectangle) bool {
 	if !iState.IsRightMouseButtonPressed {
 		return false
 	}
-
-	selectedUnits := bState.getSelectedUnits()
-	if len(selectedUnits) == 0 {
+	if len(bState.getSelectedUnits()) == 0 {
 		return true
 	}
-
 	scaleX := float32(uint16(boardMaxX)*uint16(tileWidth)) / mapDisplayWidth
 	scaleY := float32(uint16(boardMaxY)*uint16(tileHeight)) / mapDisplayHeight
-
 	worldX := float64(iState.MousePosition.X-minimapRect.X) * float64(scaleX)
 	worldY := float64(iState.MousePosition.Y-minimapRect.Y) * float64(scaleY)
 	tileX := uint8(math.Min(math.Max(worldX/float64(tileWidth), 0), float64(boardMaxX-1)))
 	tileY := uint8(math.Min(math.Max(worldY/float64(tileHeight), 0), float64(boardMaxY-1)))
 
-	currentTile := &bState.Board.tiles[tileX][tileY]
-	targetID, targetOwner := currentTile.getTargetFromTile()
-
-	cmdType := cmdUMove
-
-	if targetID != 0 && (targetOwner != bState.PlayerID || iState.IsCtrlKeyDown) {
-		cmdType = cmdUAttack
-	} else if !isWalkable(bState.Board, tileX, tileY) {
-		bState.CurrentMessage.text = "Nieprzechodnie!"
-		bState.CurrentMessage.duration = 60
-
-		return true
-	}
-
-	cmd := command{
-		ActionType:   cmdType,
-		ExecutorID:   0,
-		Target:       targetReference{Position: point{X: tileX, Y: tileY}, ID: uint(targetID)},
-		FriendlyFire: iState.IsCtrlKeyDown,
-	}
-
-	bState.HumanPlayerState.setCommand(&cmd, bState)
-	// sendUnitCommand(bState, selectedUnits, cmdType, tileX, tileY, targetID, iState.IsCtrlKeyDown)
-	bState.MouseState = mouseStateNormal
-
-	return true
+	// To samo wywołanie, co przy klikaniu w planszę. Ujednolica sprawdzenia.
+	return handleBoardRightClick(iState, bState, tileX, tileY)
 }
 
 func clampCameraTarget(camera *rl.Camera2D, mapPixelWidth, mapPixelHeight, viewPixelWidth, viewPixelHeight float32) {

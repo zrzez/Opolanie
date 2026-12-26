@@ -18,6 +18,11 @@ func (ut unitType) isMagical() bool {
 	return ut.isCaster() || ut == unitUnknown
 }
 
+// isHarmless zwraca true jeżeli dana jednostka nie może atakować innych.
+func (ut unitType) isHarmless() bool {
+	return ut == unitCow || ut == unitShepherd
+}
+
 // liveUnit zwraca true dla żywych jednostek, usunięte lub dopiero zabite = false
 func (u *unit) isAlive() bool {
 	return u != nil && u.Exists

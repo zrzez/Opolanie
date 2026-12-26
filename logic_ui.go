@@ -2,32 +2,33 @@ package main
 
 // logic_ui.go
 
-// updateActionButtons przelicza stan przycisków na podstawie obecnego zaznaczenia.
-// Powinna być wywoływana w każdej klatce logicznej (updateGame).
 func updateActionButtons(bState *battleState) {
-	// 1. Czyścimy obecne działanie przycisków
 	for btnIndex := range uiActionMaxButtons {
 		bState.UI.CurrentActions[btnIndex] = uiAction{IsActive: false}
 	}
 
-	// 2. Sprawdzamy, czy jesteśmy właścicielami zaznaczonego obiektu
-	// jeżeli nie, to nie ma nic do pokazania
 	selected := bState.CurrentSelection
-
 	if selected.ownerID != bState.PlayerID {
 		return
 	}
-
-	// 3. Przekazujemy dobór logiki do odpowiednich pomocników
-	// nic nie jest zaznaczone
 	if selected.selection.Kind == targetNone {
 		return
 	}
 
 	selectedObject, err := bState.resolveTarget(selected.selection)
 	if err != nil {
-		// coś poszło nie tak z zaznaczonym obiektem w międzyczasie
-		bState.CurrentSelection = selectionState{}
+		for _, u := range bState.Units {
+			if u.Exists && u.IsSelected && u.Owner == bState.PlayerID {
+				bState.CurrentSelection = selectionState{
+					ownerID:   u.Owner,
+					selection: targetReference{Kind: targetUnit, ID: uint(u.ID)},
+				}
+				fillUnitActions(bState, u.ID)
+
+				return
+			}
+		}
+		clearSelection(bState)
 
 		return
 	}

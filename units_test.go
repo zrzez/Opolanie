@@ -143,12 +143,13 @@ func TestUnit_decreaseHPUnit(t *testing.T) {
 	}
 }
 
+// @reminer:Ten test stracił sens po przebudowie opóźnień (słowo klucz „interwał” 26.12.2026
 func TestUnit_handleAttackCooldown(t *testing.T) {
 	u := &unit{actionRecovery: 2}
 
-	u.handleActionRecovery(0)
-	u.handleActionRecovery(1)
-	u.handleActionRecovery(2)
+	u.handleActionRecovery()
+	u.handleActionRecovery()
+	u.handleActionRecovery()
 
 	if u.actionRecovery != 0 {
 		t.Errorf("AttackCooldown = %d, want 0 (never below zero)", u.actionRecovery)
@@ -173,7 +174,7 @@ func TestUnit_handleDelay(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			u := &unit{State: tt.state, Delay: tt.delay, MaxDelay: 5}
 
-			if got := u.handleDelay(0); got != tt.wantBusy {
+			if got := u.handleDelay(); got != tt.wantBusy {
 				t.Errorf("busy = %v, want %v", got, tt.wantBusy)
 			}
 
@@ -277,7 +278,7 @@ func TestCommandType_isInteraction(t *testing.T) {
 		}
 	}
 
-	nonInteractions := []commandType{cmdUIdle, cmdUMove, cmdUFlee, cmdUGraze, cmdUStop, cmdBMilking}
+	nonInteractions := []commandType{cmdUIdle, cmdUMove, cmdUFlee, cmdUGraze, cmdUStop, cmdUMilking}
 	for _, ct := range nonInteractions {
 		if ct.isInteraction() {
 			t.Errorf("commandType(%d) should not be an interaction", ct)

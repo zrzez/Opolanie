@@ -48,13 +48,13 @@ func TestUnit_applyCommandState(t *testing.T) {
 		{"graze", cmdUGraze, false, stateGrazing, animationIdle},
 		{"build in place", cmdUBuild, false, stateBuilding, animationIdle},
 		{"repair in place", cmdURepair, false, stateRepairing, animationIdle},
-		{"milking", cmdBMilking, false, stateMilking, animationIdle},
+		{"milking", cmdUMilking, false, stateMilking, animationIdle},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			u := &unit{State: stateIdle, Command: tt.cmd, AnimationCounter: 5}
-			u.applyCommandState(tt.cmd, tt.needsMovement)
+			u.applyCommandState(tt.cmd)
 
 			if u.State != tt.wantState {
 				t.Errorf("State = %d, want %d", u.State, tt.wantState)
@@ -68,12 +68,12 @@ func TestUnit_applyCommandState(t *testing.T) {
 
 	t.Run("stop resets to idle command", func(t *testing.T) {
 		u := &unit{State: stateMoving, Command: cmdUStop}
-		u.applyCommandState(cmdUStop, false)
+		u.applyCommandState(cmdUStop)
 		assertState(t, u, stateIdle, cmdUIdle)
 	})
 
 	t.Run("unknown command panics", func(t *testing.T) {
-		mustPanic(t, func() { (&unit{}).applyCommandState(cmdUGoto, false) })
+		mustPanic(t, func() { (&unit{}).applyCommandState(cmdUGoto) })
 	})
 }
 
@@ -872,7 +872,7 @@ func TestUnit_executeStandardUnitCommand(t *testing.T) {
 		u.Command = cmdUAttack
 		u.Target = unitTargetRef(enemy)
 
-		u.executeStandardUnitCommand(0, bState)
+		u.executeCommandAction(0, bState)
 
 		wantHP := enemy.MaxHP - (u.Damage - enemy.Armor)
 		if enemy.HP != wantHP {
@@ -892,7 +892,7 @@ func TestUnit_executeStandardUnitCommand(t *testing.T) {
 		u.Target = unitTargetRef(enemy)
 		u.actionRecovery = 5
 
-		u.executeStandardUnitCommand(0, bState)
+		u.executeCommandAction(0, bState)
 
 		if enemy.HP != enemy.MaxHP {
 			t.Errorf("enemy HP = %d, want untouched %d", enemy.HP, enemy.MaxHP)
@@ -909,7 +909,7 @@ func TestUnit_executeStandardUnitCommand(t *testing.T) {
 		u.Target = unitTargetRef(enemy)
 		u.Delay = 1
 
-		u.executeStandardUnitCommand(0, bState)
+		u.executeCommandAction(0, bState)
 
 		if u.State != stateMoving {
 			t.Errorf("State = %d, want moving", u.State)
@@ -925,7 +925,7 @@ func TestUnit_executeStandardUnitCommand(t *testing.T) {
 		u := newTestUnit(1, unitSwordsman, 5, 5, testHumanPlayer)
 		u.Command = cmdUGoto
 
-		mustPanic(t, func() { u.executeStandardUnitCommand(0, bState) })
+		mustPanic(t, func() { u.executeCommandAction(0, bState) })
 	})
 }
 

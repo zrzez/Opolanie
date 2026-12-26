@@ -18,38 +18,27 @@ func (playerS *playerState) init(factionID PlayerID, maxMilk uint16) {
 	playerS.Milk = maxMilk // Początkowe mleko ustawione na MaxMilk
 }
 
-// setCommand przetwarza rozkaz (np. wytwarzania, ruchu, ataku) dla gracza.
-// @todo: wróć i posprzątaj
 func (playerS *playerState) setCommand(cmd *command, bState *battleState) {
 	if cmd == nil {
 		return
 	}
 
-	// @reminder: staram się tutaj przechwycić rozkazy dla wszystkich zaznaczonych jednostek
 	if cmd.ActionType < cmdDelimiter && cmd.ExecutorID == 0 {
 		selectedUnits := bState.getSelectedUnits()
 		for _, u := range selectedUnits {
 			unitCmd := *cmd
 			unitCmd.ExecutorID = objectID(u.ID)
-
 			playerS.handleUnitCommand(&unitCmd, bState)
 		}
-
 		return
 	}
 
-	// @reminder: tutaj obsługujemy rozkazy dla pojedynczych jednostek i budynków
-	if cmd.ActionType > cmdDelimiter { // Rozkaz dla budynku
+	if cmd.ActionType > cmdDelimiter {
 		playerS.handleBuildingCommand(cmd, bState)
-	} else {
-		// @todo: czemu niby miałbym tutaj znowu walidować? Nie rozumiem, do tego ponowne sprawdzanie FF?
-		targetedUnit, ok := bState.getUnitByID(unitID(cmd.ExecutorID))
-		if ok {
-			targetedUnit.AllowFriendlyFire = cmd.FriendlyFire
-		}
-
-		playerS.handleUnitCommand(cmd, bState)
+		return
 	}
+
+	playerS.handleUnitCommand(cmd, bState)
 }
 
 // handleBuildingCommand przetwarza rozkazy dotyczące budynków.

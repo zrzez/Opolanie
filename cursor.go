@@ -86,87 +86,47 @@ func checkScreenCursor(mousePos rl.Vector2, viewW, totalW, viewH float32) uint16
 }
 
 func cursorForSelection(bState *battleState, tileUnderCursor *tile, targetOwner int, targetBuilding *building, iState inputState) uint16 {
-	// Naprawa
 	if bState.MouseState == mouseStateWorking {
-		// @todo: sprawdź, czy to działa dla wszystkich playerState, a nie tylko gracza czerwonego
 		if isValidWorkTarget(targetBuilding, bState.PlayerID) && !iState.IsCtrlKeyDown {
 			return spriteBtnRepair
 		}
-
 		return spriteCursorStop
 	}
-
-	// Gromobicie/deszcz ognia
-	// @todo: sprawdź, czy w pierwowzorze można było tym zaatakować wszystko - 22.06.2026
 	if bState.MouseState == mouseStateCasting {
 		return spriteCursorCrossRed
 	}
 
-	// Podpowiedź naprawy
-	selectedUnit, ok := bState.getUnitByID(unitID(bState.CurrentSelection.selection.ID))
-	isAxeman := ok && selectedUnit.Type == unitAxeman
+	selectedUnits := bState.getSelectedUnits()
+	if len(selectedUnits) == 0 {
+		return spriteCursorStop
+	}
 
-	if isAxeman && targetBuilding.isAlive() {
-		isMyBuilding := targetOwner == int(bState.PlayerID)
-		isBridge := targetBuilding.Type == buildingBridge
-
-		if (isMyBuilding || isBridge) && targetBuilding.IsUnderConstruction && !iState.IsCtrlKeyDown {
-			return spriteBtnRepair
+	anyMove, anyWork, anyAttack := false, false, false
+	for _, u := range selectedUnits {
+		cmdType, ok := resolveUnitRightClickCommand(u, tileUnderCursor, bState, iState)
+		if !ok {
+			continue
 		}
 
-		if isMyBuilding && targetBuilding.HP < targetBuilding.MaxHP && !iState.IsCtrlKeyDown {
-			return spriteBtnRepair
+		switch cmdType {
+		case cmdUAttack, cmdUStealCow:
+			anyAttack = true
+		case cmdUBuild, cmdURepair:
+			anyWork = true
+		case cmdUMove:
+			anyMove = true
 		}
 	}
 
-	// Wróg
-	if targetOwner != -1 && targetOwner != int(bState.PlayerID) {
-		return cursorForEnemy(bState, tileUnderCursor)
-	}
-
-	// Swój
-	if targetOwner == int(bState.PlayerID) {
-		// chyba tutaj powinienem dodać warunek dla „szybkiej budowy”
-		if !iState.IsCtrlKeyDown {
-			return spriteCursorFrameWhite
-		}
-
-		if selectedUnit.Type == unitShepherd {
-			return spriteCursorStop
-		}
-
-		if selectedUnit.Type == unitMage {
-			if tileUnderCursor.unit.isAlive() {
-				return spriteCursorCrossRed
-			}
-
-			return spriteCursorStop
-		}
-
-		isSelfAttack := tileUnderCursor.unit != nil && tileUnderCursor.unit.IsSelected
-
-		if isSelfAttack {
-			return spriteCursorStop
-		}
-
+	switch {
+	case anyAttack:
 		return spriteCursorCrossRed
+	case anyWork:
+		return spriteBtnRepair
+	case anyMove:
+		return spriteCursorCrossWhite
 	}
-
-	// Drzewa
-	if ok && tileUnderCursor.isStandingTree() && !tileUnderCursor.isBurning {
-		if selectedUnit.canDamageTree(tileUnderCursor) {
-			return spriteCursorCrossRed
-		}
-
-		return spriteCursorStop
-	}
-
-	// Puste pole
-	if !tileUnderCursor.isWalkable {
-		return spriteCursorStop
-	}
-
-	return spriteCursorCrossWhite
+	return spriteCursorStop
 }
 
 func cursorForNoSelection(targetOwner int, playerID PlayerID) uint16 {
@@ -182,50 +142,6 @@ func cursorForNoSelection(targetOwner int, playerID PlayerID) uint16 {
 
 	// Pusto
 	return spriteCursorDefaultBig
-}
-
-// @todo: do przebudowy, bo sprawdzanie legalności w kursorach jest oderwane od legalności rozkazów.
-func cursorForEnemy(bState *battleState, tileUnderCursor *tile) uint16 {
-	selectedUnit, ok := bState.getUnitByID(unitID(bState.CurrentSelection.selection.ID))
-	if !ok {
-		return spriteCursorStop
-	}
-
-	// 1. Pastuch może jedynie kraść wrogie krowy
-	if selectedUnit.Type == unitShepherd {
-		targetedUnit := tileUnderCursor.unit
-		if targetedUnit != nil && targetedUnit.Exists && targetedUnit.Type == unitCow {
-			return spriteCursorCrossRed
-		}
-		return spriteCursorStop
-	}
-
-	targetedBuilding := tileUnderCursor.building
-
-	if targetedBuilding.isAlive() {
-		// 2. Mag nie może atakować żadnych budynków; ↓↓↓↓↓↓↓↓↓↓ dojone krowy może zaatakować
-		if selectedUnit.Type == unitMage && tileUnderCursor.unit == nil {
-			return spriteCursorStop
-		}
-
-		// 3. Palisady i mosty
-		if targetedBuilding.Type == buildingPalisade {
-			if !targetedBuilding.IsUnderConstruction {
-				if !selectedUnit.Type.canDamagePalisades() {
-					return spriteCursorStop
-				}
-			} else {
-				return spriteCursorCrossWhite
-			}
-		}
-
-		if targetedBuilding.Type == buildingBridge {
-			return spriteCursorStop
-		}
-	}
-
-	// 4. Standardowy atak na wrogie jednostki i budynki
-	return spriteCursorCrossRed
 }
 
 func animateCursorID(cursorID uint16, iState inputState) uint16 {
