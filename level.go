@@ -59,7 +59,7 @@ func (l *jsonLevelLoader) applyJSONLevel(jsonLevel *jsonLevel, bState *battleSta
 	bState.CampaignData.LevelsMilkLimit = jsonLevel.Metadata.MaxMilk
 	bState.CampaignData.GeneratorActive = jsonLevel.Metadata.Generator
 	bState.CampaignData.NextLevel = jsonLevel.Metadata.NextLevel
-	bState.CampaignData.Name = jsonLevel.Metadata.Name
+	// bState.CampaignData.Name = jsonLevel.Metadata.Name
 
 	// Ustawienie początkowej pozycji kamery
 	bState.GameCamera.Target.X = float32(jsonLevel.Metadata.StartPos.X * tileWidth)
@@ -290,10 +290,15 @@ func (l *jsonLevelLoader) applyUnits(units []jsonUnitData, bState *battleState) 
 	for _, unitData := range units {
 		var unitOwnerID PlayerID
 
-		if unitData.Owner == "ENEMY" {
+		switch unitData.Owner {
+		case "ENEMY":
 			unitOwnerID = bState.AIPlayerID
-		} else {
+		case "PLAYER":
 			unitOwnerID = bState.PlayerID
+		case "NONE":
+			unitOwnerID = colorNone
+		default:
+			panic("niewłaściwy właściciel jednostki")
 		}
 
 		uType, exists := unitTypeMap[unitData.Type]
@@ -302,7 +307,16 @@ func (l *jsonLevelLoader) applyUnits(units []jsonUnitData, bState *battleState) 
 			continue
 		}
 
-		bState.spawnUnit(uType, point{X: unitData.Position.X, Y: unitData.Position.Y}, unitOwnerID)
+		newUnit := bState.spawnUnit(uType, point{X: unitData.Position.X, Y: unitData.Position.Y}, unitOwnerID)
+		// Potrzebne dla wyjątkowych jednostek, bo należy pokazać ich imię przy zaznaczeniu
+		// @todo: po ogarnięciu fonta, dodaj pisanie imienia wyjątkowej jednostki jeżeli jest zaznaczona.
+		newUnit.Name = unitData.Name
+
+		// Potrzebne do misji „odbij jednostkę i zaprowadź do miejsca X”
+		if unitData.Rescue {
+			bState.CampaignData.RescueUnitID = newUnit.ID
+		}
+
 	}
 }
 
@@ -383,8 +397,7 @@ func (l *jsonLevelLoader) applySpecialLocations(locations *jsonSpecialLocations,
 		bState.TransformationPoints = append(bState.TransformationPoints, point{X: transformShrine.X, Y: transformShrine.Y})
 	}
 	if locations.VictoryPoint != nil {
-		bState.CampaignData.VictoryPointX = locations.VictoryPoint.X
-		bState.CampaignData.VictoryPointY = locations.VictoryPoint.Y
+		bState.CampaignData.VictoryPoint = point{X: locations.VictoryPoint.X, Y: locations.VictoryPoint.Y}
 	}
 	if locations.RescueTarget != nil {
 		bState.CampaignData.RescueTargetX = locations.RescueTarget.X

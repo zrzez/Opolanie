@@ -239,7 +239,7 @@ func (bState *battleState) canProduceUnit(unitType unitType, bld *building) (boo
 	}
 
 	// 2. Czy nie przekraczamy odgórnego ograniczenia?
-	if ownerState.CurrentPopulation > maxUnitsPerPlayer {
+	if ownerState.CurrentPopulation >= maxUnitsPerPlayer {
 		return false, produceErrPopulationLimit
 	}
 
@@ -314,6 +314,8 @@ func (bState *battleState) spawnUnit(unitType unitType, coords point, owner Play
 	bState.Board.tiles[coords.X][coords.Y].unit = newUnit
 	bState.Units = append(bState.Units, newUnit)
 
+	// @reminder: jeżeli nie ma takiego gracza to dostaniemy
+	// nil i zwyczajnie nie zwiększymi populacji. Nic się nie psuje.
 	if ownerState := bState.getPlayerState(owner); ownerState != nil {
 		ownerState.CurrentPopulation++
 	}
@@ -392,5 +394,83 @@ func (bState *battleState) resolveTarget(reference targetReference) (*combatTarg
 		return nil, fmt.Errorf("nieprawidłowy cel ataku (targetNone)")
 	default:
 		return nil, fmt.Errorf("nieprawidłowy cel ataku (default)")
+	}
+}
+
+// @reminder: @todo: miłoby było zrobić lepsze sprawdzenie.
+// Teraz nawet osamotniona krowa zwróci `prawda`, a tak się nie da wygrać.
+func (bState *battleState) playerStillAlive() bool {
+	if bState.HumanPlayerState.CurrentPopulation > 0 {
+		return true
+	}
+
+	if bState.HumanPlayerState.CurrentBuildings > 0 {
+		return true
+	}
+
+	return false
+}
+
+func (bState *battleState) enemyEliminated() bool {
+	if bState.AIEnemyState.CurrentPopulation > 0 {
+		return false
+	}
+
+	if bState.AIEnemyState.CurrentBuildings > 0 {
+		return false
+	}
+
+	return true
+}
+
+// checkRescue sprawdza, czy udało się wyznaczoną jednostkę.
+// @remidner: sprawdziłem i wszystkie przypadki są poprawnie obsługiwane 27.12.2026
+func (bState *battleState) checkRescue() {
+	// Czy mapa nie zawiera błędu:
+	// @reminder: sprawdziłem i działa poprawnie
+	if bState.CampaignData.RescueUnitID == 0 {
+		fmt.Println("BŁĄD MAPY: na planszy nie wyzanczono jednostki do uratowania! Nie ma kogo odprowadzić do Z.")
+	}
+
+	// Cel do uratowania
+	rescueTarget, ok := bState.getUnitByID(bState.CampaignData.RescueUnitID)
+
+	// @reminder: sprawdziłem i działa poprawnie
+	if !ok || !rescueTarget.isAlive() {
+		finishBattle(bState, outcomeDefeat, "Porwany został zabity! Ponieśliśmy porażkę.")
+
+		return
+	}
+
+	// Czy porwany dotarł do punktu zwycięstwa
+	// @reminder: sprawdziłem i działa
+	rescued := point{rescueTarget.X, rescueTarget.Y} == bState.CampaignData.VictoryPoint && rescueTarget.Owner == bState.PlayerID
+
+	switch {
+	case rescued: // @reminder: sprawdziłem i działa
+		finishBattle(bState, outcomeVictory, "Uratowano!")
+
+	case !bState.playerStillAlive(): // @reminder: sprawdziłem i działa
+		finishBattle(bState, outcomeDefeat, "Porażka!")
+
+	}
+}
+
+func (bState *battleState) resolveDeaths() {
+	for _, u := range bState.Units {
+		if !u.Exists || u.HP > 0 {
+			continue
+		}
+
+		u.Exists = false
+		bState.decreasePopulation(u.Owner)
+		occupiedTile := &bState.Board.tiles[u.X][u.Y]
+
+		if occupiedTile.unit == u {
+			occupiedTile.unit = nil
+		}
+
+		bState.createCorpses(u)
+		u.unregisterFromBuilding()
 	}
 }

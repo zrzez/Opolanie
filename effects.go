@@ -291,3 +291,39 @@ func createWound(damage uint16, u *unit) {
 
 	u.Wounds = append(u.Wounds, newWound)
 }
+
+func tryCaptureRescueTarget(bState *battleState) {
+	// Jeżeli w wyprawie nie chodzi o odbicie zakładnika to pomijamy
+	if bState.CampaignData.EndCondition != endRescue {
+		return
+	}
+
+	hostage, ok := bState.getUnitByID(bState.CampaignData.RescueUnitID)
+	// Jeżeli są jakieś problemy z zakładnikiem lub nie jest niczyj to pomijamy
+	if !ok || !hostage.isAlive() || hostage.Owner != colorNone {
+		return
+	}
+
+	for _, u := range bState.Units {
+		// tylko żywe jednostki gracza ludzkiego nas interesują
+		if !u.isAlive() || u.Owner != bState.PlayerID {
+			continue
+		}
+
+		dx := max(u.X, hostage.X) - min(u.X, hostage.X)
+		dy := max(u.Y, hostage.Y) - min(u.Y, hostage.Y)
+
+		if max(dx, dy) <= u.SightRange {
+			hostage.Owner = bState.PlayerID
+			// @reminder: teoretycznie jest możliwe odnalezienie kogoś
+			// mając już największą dozwoloną liczbę jednostek, ale taki stan
+			// rzeczy się unormuje przy pierwszej śmierci - nie będzie można produkować.
+			// Jedyna niedogodność to realokacja bState.Units na coś o większej pojemności.
+			bState.HumanPlayerState.CurrentPopulation++
+			bState.CurrentMessage.text = "Odnaleziono zakładnika!"
+			bState.CurrentMessage.duration = 60
+
+			return
+		}
+	}
+}

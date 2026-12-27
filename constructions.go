@@ -6,10 +6,9 @@ import (
 
 // constructions.go
 
-// @todo: muszę znaleść bld != nil && bld.Exists i zastąpić tym wywołaniem.
 // liveBuilding zwraca informację, czy budynek został zniszczony. False jeżeli !Exists lub nil
 func (bld *building) isAlive() bool {
-	return bld != nil && bld.Exists
+	return bld != nil && bld.HP > 0 && bld.Exists
 }
 
 func (bld *building) repair(amount uint16) bool {

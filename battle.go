@@ -15,200 +15,41 @@ import (
 // @todo: jeszcze w ogóle nie sprawdzane i nie testowane!
 func checkEndConditions(bState *battleState) {
 	// Jeżeli już ustalono, że gra zakończona, to nie ma co dalej liczyć
-	if bState.BattleOutcome != 0 {
+	if bState.BattleOutcome != outcomePending {
 		return
 	}
 
 	switch bState.CampaignData.EndCondition {
-	case endKillAll, endNothing:
-		// Zniszczyć i zabić wszystko LUB?
-		// Nie wiem, czy jest end_nothing
-		// @todo sprawdź w plikach CPP, co to jest
-		allEnemiesDead := true
-		playerStillAlive := false
-
-		// Sprawdź jednostki gracza
-		for _, u := range bState.Units {
-			if u.Exists && u.Owner == bState.PlayerID {
-				playerStillAlive = true
-
-				break
-			}
-		}
-		// Sprawdź budynki gracza
-		if !playerStillAlive {
-			for _, bld := range bState.Buildings {
-				if bld.Exists && bld.Owner == bState.PlayerID && bld.Type == buildingMain {
-					playerStillAlive = true
-
-					break
-				}
-			}
+	case endKillAll:
+		switch {
+		case bState.enemyEliminated():
+			finishBattle(bState, outcomeVictory, "Zwycięstwo!")
+		case !bState.playerStillAlive():
+			finishBattle(bState, outcomeDefeat, "Porażka!")
 		}
 
-		if bState.CampaignData.EndCondition == endKillAll {
-			// Sprawdź jednostki wroga
-			for _, u := range bState.Units {
-				if u.Exists && u.Owner == bState.AIPlayerID {
-					allEnemiesDead = false
-
-					break
-				}
-			}
-			// Sprawdź budynki wroga
-			if allEnemiesDead {
-				for _, bld := range bState.Buildings {
-					if bld.Exists && bld.Owner == bState.AIPlayerID && bld.Type == buildingMain {
-						allEnemiesDead = false
-
-						break
-					}
-				}
-			}
-		} else {
-			allEnemiesDead = false
+	case endNothing:
+		if !bState.playerStillAlive() {
+			finishBattle(bState, outcomeDefeat, "Porażka!")
 		}
-
-		if allEnemiesDead {
-			bState.BattleOutcome = outcomeVictory
-			// @todo: wróć do poprawienia tego warunku
-			log.Println("WARUNEK ZAKOŃCZENIA: Zniszczono wszystkich wrogów. Zwycięstwo!")
-			bState.CurrentMessage.text = "Zwycięstwo!"
-			bState.CurrentMessage.duration = 120
-		} else if !playerStillAlive {
-			// @todo: wróć do poprawienia tego warunku
-			bState.BattleOutcome = outcomeDefeat
-			log.Println("WARUNEK ZAKOŃCZENIA: Gracz przegrał (brak jednostek/głównego budynku). Porażka!")
-			bState.CurrentMessage.text = "Porażka!"
-			bState.CurrentMessage.duration = 120
-		}
-
-		return
 
 	case endRescue:
-		// Cel do uratowania
-		targetKilled := false
-		rx, ry := bState.CampaignData.RescueTargetX, bState.CampaignData.RescueTargetY
-
-		// @todo: czemu to do cholery jest 0,0?
-		if rx != 0 || ry != 0 {
-			t := &bState.Board.tiles[rx][ry]
-
-			// Sprawdzamy widoczność i obecność jednostki bezpośrednio
-			if t.visibility != visibilityUnexplored { // Dawne PlcFogOfWar != 0
-				// Jeśli na polu nie ma jednostki (nil) lub jednostka nie należy do AI (czyli zginęła/została przejęta?)
-				// w oryginale sprawdzano czy ID==0 lub Owner!=AI
-				if t.unit == nil || t.unit.Owner != bState.AIPlayerID {
-					targetKilled = true
-				}
-			}
-		}
-
-		// Czy dotarto do punktu zwycięstwa
-		rescueAchieved := false
-		for _, u := range bState.Units {
-			if u.Exists && u.Owner == bState.PlayerID {
-				if u.X == bState.CampaignData.VictoryPointX && u.Y == bState.CampaignData.VictoryPointY {
-					rescueAchieved = true
-					break
-				}
-			}
-		}
-
-		// Sprawdzenie czy gracz żyje (kopiowane z góry dla bezpieczeństwa)
-		playerStillAlive := false
-
-		for _, u := range bState.Units {
-			if u.Exists && u.Owner == bState.PlayerID {
-				playerStillAlive = true
-
-				break
-			}
-		}
-		if !playerStillAlive {
-			for _, bld := range bState.Buildings {
-				if bld.Exists && bld.Owner == bState.PlayerID && bld.Type == buildingMain {
-					playerStillAlive = true
-
-					break
-				}
-			}
-		}
-
-		if rescueAchieved {
-			bState.BattleOutcome = outcomeVictory
-
-			// @todo: wróć do poprawienia tego warunku
-			log.Println("WARUNEK ZAKOŃCZENIA: Cel uratowany. Zwycięstwo!")
-
-			bState.CurrentMessage.text = "Uratowano!"
-			bState.CurrentMessage.duration = 120
-		} else if targetKilled {
-			bState.BattleOutcome = outcomeDefeat
-
-			// @todo: wróć do poprawienia tego warunku
-			log.Println("WARUNEK ZAKOŃCZENIA: Cel ratunkowy został zabity. Porażka!")
-
-			bState.CurrentMessage.text = "Cel zabity!"
-			bState.CurrentMessage.duration = 120
-		} else if !playerStillAlive {
-			bState.BattleOutcome = outcomeDefeat
-
-			// @todo: wróć do poprawienia tego warunku
-			log.Println("WARUNEK ZAKOŃCZENIA: Gracz przegrał. Porażka!")
-
-			bState.CurrentMessage.text = "Porażka!"
-			bState.CurrentMessage.duration = 120
-		}
-
-		return
+		//↓↓↓ Sprawdzone, działa dobrze - 27.12.2026
+		bState.checkRescue()
 
 	case endKillOne:
-		targetKilled := true
-		// Szukamy konkretnego dowódcy po ID (to akurat zostaje, bo szukamy w liście Units)
-		commanderUnit, ok := bState.getUnitByID(1) // @todo: @reminder: to nie może być sztywne id!
-		if ok && commanderUnit.Exists {
-			targetKilled = false
+		// ID jednostki do ubicia powinienem brać z bState.CampaignData
+		commanderUnit, ok := bState.getUnitByID(1) // @todo: to nie może być sztywne id!
+		targetKilled := !ok || !commanderUnit.isAlive()
+
+		switch {
+		case targetKilled:
+			finishBattle(bState, outcomeVictory, "Cel zabity!")
+
+		case !bState.playerStillAlive():
+			finishBattle(bState, outcomeDefeat, "Porażka!")
+
 		}
-
-		playerStillAlive := false
-		for _, u := range bState.Units {
-			if u.Exists && u.Owner == bState.PlayerID {
-				playerStillAlive = true
-
-				break
-			}
-		}
-
-		if !playerStillAlive {
-			for _, bld := range bState.Buildings {
-				if bld.Exists && bld.Owner == bState.PlayerID && bld.Type == buildingMain {
-					playerStillAlive = true
-
-					break
-				}
-			}
-		}
-
-		if targetKilled {
-			bState.BattleOutcome = outcomeVictory
-
-			log.Println("WARUNEK ZAKOŃCZENIA: Cel zabity. Zwycięstwo!")
-
-			// @todo: wróć do poprawienia tego warunku
-			bState.CurrentMessage.text = "Cel zabity!"
-			bState.CurrentMessage.duration = 120
-		} else if !playerStillAlive {
-			bState.BattleOutcome = outcomeDefeat
-
-			// @todo: wróć do poprawienia tego warunku
-			log.Println("WARUNEK ZAKOŃCZENIA: Gracz przegrał. Porażka!")
-
-			bState.CurrentMessage.text = "Porażka!"
-			bState.CurrentMessage.duration = 120
-		}
-
-		return
 
 	case endBuild:
 		// Bitwa w rodzaju „wybuduj x budynków, aby wygrać”
@@ -217,64 +58,31 @@ func checkEndConditions(bState *battleState) {
 		// Przykładowo level_15.json wymaga łącznie 7 budowli
 		// To 1xMAIN + 2xBarn + 1xBARRACKS+ 3 nowe budowle żeby wygrać
 		buildingCount := uint8(0)
-
 		for _, bld := range bState.Buildings {
-			// Nie zniszczone budynki gracza, nieukończone budowle się nie wliczają!
 			if bld.Exists && bld.Owner == bState.PlayerID && !bld.IsUnderConstruction && bld.Type != buildingPalisade {
 				buildingCount++
 			}
 		}
 
-		// Sprawdzamy, czy gracz jeszcze żyje
-		// Jest możliwe, że „żyje”, ale nie może wygrać
-		// w tej chwili się tym nie zajmuję.
-		// @todo: sama jedna krowa bez budynków nie pozwoli wygrać
-		// z pastuchem to samo!
-		playerStillAlive := false
-
-		for _, u := range bState.Units {
-			if u.Exists && u.Owner == bState.PlayerID {
-				playerStillAlive = true
-				// Wystarczy jedna żywa jednostka, aby gracz „wciąż żył”
-
-				break
-			}
-		}
-		// Jeżeli nie natrafiliśmy nawet na jedną jednostkę
-		// to sprawdzamy, czy jest chociaż jeden budynek
-		// @todo: wróć do poprawienia tego warunku
-		// sama jedna obora bez innych budynków nie pozwala na wygraną!
-		if !playerStillAlive {
-			for _, bld := range bState.Buildings {
-				if bld.Exists && bld.Owner == bState.PlayerID && bld.Type == buildingMain {
-					playerStillAlive = true
-
-					break
-				}
-			}
-		}
-
-		// Czy mamy dość ukończonych budynków, aby zakończyć bitwę?
-		if buildingCount >= bState.CampaignData.TargetType {
-			bState.BattleOutcome = outcomeVictory
-
-			// @todo: usuń po zweryfikowaniu, czy działa poprawnie
-			log.Println("WARUNEK ZAKOŃCZENIA: Wymagana liczba budynków zbudowana. Zwycięstwo!")
-
-			bState.CurrentMessage.text = "Zbudowano!"
+		switch {
+		case buildingCount >= bState.CampaignData.TargetType:
+			finishBattle(bState, outcomeVictory, "Zbudowano!")
 			bState.CurrentMessage.duration = 30
-		} else if !playerStillAlive {
-			bState.BattleOutcome = outcomeDefeat
 
-			// @todo: usuń po zweryfikowaniu, czy działa poprawnie
-			log.Println("WARUNEK ZAKOŃCZENIA: Gracz przegrał. Porażka!")
-
-			bState.CurrentMessage.text = "Porażka!"
+		case !bState.playerStillAlive():
+			finishBattle(bState, outcomeDefeat, "Porażka!")
 			bState.CurrentMessage.duration = 30
-		}
 
-		return
+		}
 	}
+}
+
+func finishBattle(bState *battleState, outcome uint8, message string) {
+	bState.BattleOutcome = outcome
+	bState.CurrentMessage.text = message
+	bState.CurrentMessage.duration = 120
+
+	log.Println("WARUNEK ZAKOŃCZENIE:", message)
 }
 
 // GŁÓWNA PĘTLA GRY NA POZIOMIE KADRU
@@ -311,7 +119,7 @@ func updateGame(bState *battleState) {
 	// @todo: ogarnij, bo jeszcze nie ruszone w ogóle
 	checkEndConditions(bState)
 
-	if bState.BattleOutcome != 0 {
+	if bState.BattleOutcome != outcomePending {
 		bState.QuitLevel = true
 		log.Printf("Gra zakończona! Wynik: %d. Poziom do zamknięcia: %v", bState.BattleOutcome, bState.QuitLevel)
 
@@ -338,6 +146,9 @@ func updateGame(bState *battleState) {
 
 	// 10. Efekty globalne
 	applyGlobalEffects(bState)
+
+	// Ogarniamy kto umarł
+	bState.resolveDeaths()
 
 	// 11. Skrypty poziomu (przemiana w niedźwiedzia itd)
 	// @todo: do zrobienia, nie sprawdzałem jeszcze czy w ogóle działają
@@ -517,19 +328,6 @@ func (bState *battleState) updateUnits() {
 
 		bState.updateUnit(currentUnit)
 		updateWounds(currentUnit)
-
-		if currentUnit.HP == 0 {
-			currentUnit.Exists = false
-			bState.decreasePopulation(currentUnit.Owner)
-
-			occupiedTile := &bState.Board.tiles[currentUnit.X][currentUnit.Y]
-			if occupiedTile.unit == currentUnit {
-				occupiedTile.unit = nil
-			}
-
-			bState.createCorpses(currentUnit)
-			currentUnit.unregisterFromBuilding()
-		}
 	}
 }
 
@@ -746,26 +544,8 @@ func applyGlobalEffects(bState *battleState) {
 // czemu sprawdzenie miejsca ucieczki jest na w tym miejscu a nie przy
 // sprawdzaniu warunków końca bitwy?!
 func handleLevelEvents(bState *battleState) {
-	// Przemiana w niedźwiedzia
+	// Przemiana jednostki przez „dziwne miejsce” w niedźwiedzia
 	transformIntoBear(bState)
-
-	// RATUNEK
-	if bState.CampaignData.EndCondition == endRescue &&
-		bState.CampaignData.RescueTargetX != 0 && bState.CampaignData.RescueTargetY != 0 {
-
-		rx, ry := bState.CampaignData.RescueTargetX, bState.CampaignData.RescueTargetY
-		rescueTile := &bState.Board.tiles[rx][ry]
-
-		// ZMIANA: Visibility i unit pointer
-		if rescueTile.visibility != visibilityUnexplored {
-			if rescueTile.unit != nil {
-				rescuedUnit := rescueTile.unit
-				if rescuedUnit.Exists &&
-					rescuedUnit.Owner == bState.PlayerID &&
-					rescuedUnit.Type == unitType(bState.CampaignData.TargetType) {
-					log.Printf("RESCUE: cel jest w punkcie!")
-				}
-			}
-		}
-	}
+	// Jeżeli odnajdziemy porwanego to musi się do nas przyłączyć
+	tryCaptureRescueTarget(bState)
 }

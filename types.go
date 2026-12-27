@@ -94,6 +94,7 @@ type unit struct {
 	ID     unitID // Unikatowy numer jednostki
 	Exists bool   // Czy jednostka nie została jeszcze zabita
 	X, Y   uint8  // Współrzędne jednostki
+	Name   string // Imię jednostki, dla szczególnych przypadków.
 	// @reminder: nie zamieniam X, Y uint8 na strukturę point, bo zmarnowałbym jedynie
 	//   miejsce w pamięci.
 	Owner        PlayerID        // Kto jest właścicielem. colorRed gracz, inne SI
@@ -505,7 +506,9 @@ type enemyCacheEntry struct {
 // campaignData przechowuje przymioty bieżącej wyprawy
 // TODO: czemu nazywamy to „campaign” skoro dotyczy tylko bitwy?
 type campaignData struct {
-	Name            string // Imię postaci lub nazwa poziomu€
+	RescueUnitID unitID // ID jednostki, którą należy uratować. 0 - brak jednostki do uratowania
+	VictoryPoint point
+	// ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓ NIESPRAWDZONE, BYĆ MOŻE POTRZEBNE
 	CurrentEventID  int    // Licznik zdarzeń (co to w ogóle jest?)
 	LevelsMilkLimit uint16 // Wskaźnik Górnej granicy mleka dla wybranej misji
 	DecisionType    uint8  // NIE JESTEM PEWIEN: chyba rodzaj strategii SI (boardVillage, boardBattleDyn itd.)
@@ -514,8 +517,6 @@ type campaignData struct {
 	//  TODO: Ogarnij, czy to nie powinno być w battleState
 	EndCondition  uint8 // Rodzaj zadania (endKillAll itd.) TODO: Ogarnij, czy to nie powinno być w battleState
 	TargetType    uint8 // Rodzaj celu do uratowania TODO: Ogarnij, czy to nie powinno być w battleState
-	VictoryPointX uint8 // Współrzędna x miejsca zbornego  TODO: Ogarnij, czy to nie powinno być w battleState
-	VictoryPointY uint8 // Współrzędna y miejsca zbornego TODO: Ogarnij, czy to nie powinno być w battleState
 	RescueTargetX uint8 // Współrzędna x jednostki do uratowania TODO: Ogarnij, czy to nie powinno być w battleState
 	RescueTargetY uint8 // Współrzędna y jednostki do uratowania TODO: Ogarnij, czy to nie powinno być w battleState
 	LevelNumber   uint8 // Numer poziomu
@@ -591,6 +592,8 @@ type jsonUnitData struct {
 	Type     string    `json:"type"`
 	Owner    string    `json:"owner"`
 	Position jsonPoint `json:"position"`
+	Name     string    `json:"special,omitempty"`
+	Rescue   bool      `json:"rescue,omitempty"`
 }
 
 type jsonPoint struct {
