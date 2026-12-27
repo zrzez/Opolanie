@@ -59,7 +59,6 @@ func (l *jsonLevelLoader) applyJSONLevel(jsonLevel *jsonLevel, bState *battleSta
 	bState.CampaignData.LevelsMilkLimit = jsonLevel.Metadata.MaxMilk
 	bState.CampaignData.GeneratorActive = jsonLevel.Metadata.Generator
 	bState.CampaignData.NextLevel = jsonLevel.Metadata.NextLevel
-	// bState.CampaignData.Name = jsonLevel.Metadata.Name
 
 	// Ustawienie początkowej pozycji kamery
 	bState.GameCamera.Target.X = float32(jsonLevel.Metadata.StartPos.X * tileWidth)
