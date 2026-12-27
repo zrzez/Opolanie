@@ -72,21 +72,7 @@ func (l *jsonLevelLoader) applyJSONLevel(jsonLevel *jsonLevel, bState *battleSta
 	bState.AI.PastureY = jsonLevel.AISettings.Pasture.Y
 
 	// Specjalne miejsca
-	// @todo: wywal w osobną metodę/funkcję, bo zaciemnia co się dzieje
-	if jsonLevel.SpecialLocations.TransformationPoint != nil {
-		bState.CampaignData.TransformationSiteX = jsonLevel.SpecialLocations.TransformationPoint.X
-		bState.CampaignData.TransformationSiteY = jsonLevel.SpecialLocations.TransformationPoint.Y
-	}
-
-	if jsonLevel.SpecialLocations.VictoryPoint != nil {
-		bState.CampaignData.VictoryPointX = jsonLevel.SpecialLocations.VictoryPoint.X
-		bState.CampaignData.VictoryPointY = jsonLevel.SpecialLocations.VictoryPoint.Y
-	}
-
-	if jsonLevel.SpecialLocations.RescueTarget != nil {
-		bState.CampaignData.RescueTargetX = jsonLevel.SpecialLocations.RescueTarget.X
-		bState.CampaignData.RescueTargetY = jsonLevel.SpecialLocations.RescueTarget.Y
-	}
+	l.applySpecialLocations(&jsonLevel.SpecialLocations, bState)
 
 	// Środowisko oraz palisady
 	l.applyTerrain(&jsonLevel.Terrain, bState)
@@ -105,10 +91,10 @@ func (l *jsonLevelLoader) applyJSONLevel(jsonLevel *jsonLevel, bState *battleSta
 func (l *jsonLevelLoader) clearGameState(bState *battleState) {
 	initBoard(bState)
 
-	// POPRAWKA: Resetujemy długość do 0, ale zachowujemy pojemność (Capacity).
-	// Zapobiega to utracie "rezerwacji" 40 miejsc i zbędnym alokacjom.
 	bState.Units = bState.Units[:0]
 	bState.Buildings = bState.Buildings[:0]
+	bState.HealingShrines = bState.HealingShrines[:0]
+	bState.TransformationPoints = bState.TransformationPoints[:0]
 	// Jeśli projectiles są zainicjowane, też je czyścimy
 	if bState.Projectiles != nil {
 		bState.Projectiles = bState.Projectiles[:0]
@@ -299,8 +285,7 @@ func (l *jsonLevelLoader) applyBuildings(buildingsData []jsonBuildingData, bStat
 	}
 }
 
-// levelLoader.go - applyUnits - wspaniały i bardzo pouczający komentarz! 04.07.2026.
-// Z pewnością w przyszłości będzie wszystko jasne!
+// applyUnits wstawia do gry jednostki zdefiniowane w JSON.
 func (l *jsonLevelLoader) applyUnits(units []jsonUnitData, bState *battleState) {
 	for _, unitData := range units {
 		var unitOwnerID PlayerID
@@ -312,40 +297,16 @@ func (l *jsonLevelLoader) applyUnits(units []jsonUnitData, bState *battleState) 
 		}
 
 		uType, exists := unitTypeMap[unitData.Type]
+
 		if !exists {
 			continue
 		}
 
-		// Tworzymy nową jednostkę
-		newUnit := bState.initUnit(uType, unitData.Position.X, unitData.Position.Y, bState.NextUnitID)
-
-		bState.NextUnitID++ // @reminder: będę musiał w końcu zacząć używać bState.NextUnitID
-		newUnit.Owner = unitOwnerID
-
-		// Wstawiamy na planszę
-		bState.Board.tiles[newUnit.X][newUnit.Y].unit = newUnit
-
-		// Dodajemy do listy jednostek
-		bState.Units = append(bState.Units, newUnit)
-
-		// Zliczamy jednostki początkowe
-		switch newUnit.Owner {
-		case bState.HumanPlayerState.PlayerID:
-			bState.HumanPlayerState.CurrentPopulation++
-		case bState.AIEnemyState.PlayerID:
-			bState.AIEnemyState.CurrentPopulation++
-		}
+		bState.spawnUnit(uType, point{X: unitData.Position.X, Y: unitData.Position.Y}, unitOwnerID)
 	}
 }
 
-// Załaduj poziom
-func (l *jsonLevelLoader) loadLevel(levelNum uint8, bState *battleState) error {
-	if err := l.loadJSONLevel(levelNum, bState); err == nil {
-		return nil
-	}
-	return fmt.Errorf("nie znaleziono poziomu JSON %d", levelNum)
-}
-
+// loadJSONLevel wczytuje plik JSON poziomu i aplikuje go do stanu bitwy.
 func (l *jsonLevelLoader) loadJSONLevel(levelNum uint8, bState *battleState) error {
 	filename := filepath.Join(l.drivePath, "levels_json", fmt.Sprintf("level_%02d.json", levelNum))
 
@@ -355,12 +316,11 @@ func (l *jsonLevelLoader) loadJSONLevel(levelNum uint8, bState *battleState) err
 	}
 
 	var jsonLvl jsonLevel
-	if err2 := json.Unmarshal(data, &jsonLvl); err2 != nil {
-		return fmt.Errorf("błąd parsowania JSON: %w", err2)
+	if err := json.Unmarshal(data, &jsonLvl); err != nil {
+		return fmt.Errorf("błąd parsowania JSON %s: %w", filename, err)
 	}
 
 	l.applyJSONLevel(&jsonLvl, bState)
-
 	return nil
 }
 
@@ -403,16 +363,31 @@ func (l *jsonLevelLoader) validateScreenPosition(bState *battleState) {
 
 // initBattle - metoda LevelLoader która inicjuje bitwę z ProgramState.
 func (l *jsonLevelLoader) initBattle(levelNumber uint8, bState *battleState) error {
-	// @todo: przekaż poziom trudności do „battlestate”!!
-
 	initBoard(bState)
-
-	if err := l.loadLevel(levelNumber, bState); err != nil {
-		return fmt.Errorf("nie można załadować poziomu %d: %w", levelNumber, err)
+	if err := l.loadJSONLevel(levelNumber, bState); err != nil {
+		return fmt.Errorf("inicjalizacja poziomu %d: %w", levelNumber, err)
 	}
 
 	processMapTiles(bState)
 	l.validateScreenPosition(bState)
-
 	return nil
+}
+
+// applySpecialLocations wypełnia wyjątkowe miejsca na mapie na podstawie informacji z JSON-a.
+// Jedyne miejsce wpisania do HealingShires/TransformShrines.
+func (l *jsonLevelLoader) applySpecialLocations(locations *jsonSpecialLocations, bState *battleState) {
+	for _, healingShrine := range locations.HealingShrines {
+		bState.HealingShrines = append(bState.HealingShrines, point{X: healingShrine.X, Y: healingShrine.Y})
+	}
+	for _, transformShrine := range locations.TransformationPoints {
+		bState.TransformationPoints = append(bState.TransformationPoints, point{X: transformShrine.X, Y: transformShrine.Y})
+	}
+	if locations.VictoryPoint != nil {
+		bState.CampaignData.VictoryPointX = locations.VictoryPoint.X
+		bState.CampaignData.VictoryPointY = locations.VictoryPoint.Y
+	}
+	if locations.RescueTarget != nil {
+		bState.CampaignData.RescueTargetX = locations.RescueTarget.X
+		bState.CampaignData.RescueTargetY = locations.RescueTarget.Y
+	}
 }

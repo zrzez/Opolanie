@@ -303,25 +303,29 @@ func (bState *battleState) tryProduceUnit(newUnitType unitType, bld *building) {
 	ownerState.Milk -= uStats.Cost
 }
 
-// To nie powinna być metoda budynku tylko bState lub board ponieważ w tej chwili
-// budynek zna szczegóły tworzenia jednostek, a nie powinien.
-func (bState *battleState) createUnit(unitType unitType, coords point, bld *building) {
+// spawnUnit wprowadza jednostkę do świata: ID, kafelek, lista, populacja.
+// Jest używane przy załadowaniu planszy, stworzeniu w budynku i przemianie w niedźwiedzia.
+func (bState *battleState) spawnUnit(unitType unitType, coords point, owner PlayerID) *unit {
 	newUnit := bState.initUnit(unitType, coords.X, coords.Y, bState.NextUnitID)
+
 	bState.NextUnitID++
+	newUnit.Owner = owner
 
-	newUnit.Owner = bld.Owner
-	newUnit.BelongsTo = bld
-
-	bState.Board.tiles[newUnit.X][newUnit.Y].unit = newUnit
+	bState.Board.tiles[coords.X][coords.Y].unit = newUnit
 	bState.Units = append(bState.Units, newUnit)
 
-	bld.registerUnit(newUnit.ID)
-
-	ownerState := bState.getPlayerState(bld.Owner)
-
-	if ownerState != nil {
+	if ownerState := bState.getPlayerState(owner); ownerState != nil {
 		ownerState.CurrentPopulation++
 	}
+
+	return newUnit
+}
+
+func (bState *battleState) createUnit(unitType unitType, coords point, bld *building) {
+	newUnit := bState.spawnUnit(unitType, coords, bld.Owner)
+
+	newUnit.BelongsTo = bld
+	bld.registerUnit(newUnit.ID)
 }
 
 // @reminder: to nie powinno przyjmować x,y uint8 a strukturę point.

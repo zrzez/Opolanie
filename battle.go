@@ -747,47 +747,7 @@ func applyGlobalEffects(bState *battleState) {
 // sprawdzaniu warunków końca bitwy?!
 func handleLevelEvents(bState *battleState) {
 	// Przemiana w niedźwiedzia
-	if bState.CampaignData.TransformationSiteX != 0 || bState.CampaignData.TransformationSiteY != 0 {
-		tx, ty := bState.CampaignData.TransformationSiteX, bState.CampaignData.TransformationSiteY
-
-		currentTile := &bState.Board.tiles[tx][ty]
-
-		// @reminer: tutaj chyba można użyć unit.isAlive() dla uproszczenia ifoludka - 22.12.2026
-		if currentTile.textureID == spriteEffectTransform00 && currentTile.unit != nil {
-			currentUnit := currentTile.unit // Bezpośredni wskaźnik!
-			if currentUnit.Exists && currentUnit.Owner == bState.PlayerID {
-				// @todo: Ten warunek kompletnie nie ma sensu! Każdy kto wejdzie w
-				// miejsce przemiany zamienia się w niedźwiedzia, a nie tylko AXEMAN LVL50
-				// KONIECZNIE SPRAWDŹ TO w PIERWOTNYM KODZIE I OGARNIJ O CO CHODZI!!!
-				if currentUnit.Type == unitAxeman && currentUnit.Experience >= 50 {
-					log.Printf("GAME: Przemiana jednostki %d!", currentUnit.ID)
-					currentUnit.Type = unitBear
-					// unit.SightRange = UNIT_TYPE_DATA[UNIT_BEAR][0]
-					// unit.AttackRange = UNIT_TYPE_DATA[UNIT_BEAR][1]
-					// unit.Damage = UNIT_TYPE_DATA[UNIT_BEAR][2]
-					// unit.Armor = UNIT_TYPE_DATA[UNIT_BEAR][3]
-					// unit.MaxHP = UNIT_TYPE_DATA[UNIT_BEAR][4]
-					// unit.MaxDelay = UNIT_TYPE_DATA[UNIT_BEAR][5]
-					stats, ok := unitDefs[unitBear]
-					if !ok {
-						panic(fmt.Sprintf("BŁĄD KRYTYCZNY: Nie udało się przemienić jednostki ID%d w UNIT_BEAR", currentUnit.ID))
-					}
-
-					currentUnit.SightRange = stats.SightRange
-					currentUnit.AttackRange = stats.AttackRange
-					currentUnit.Damage = stats.BaseDamage
-					currentUnit.Armor = stats.BaseArmor
-					currentUnit.MaxHP = stats.MaxHP
-					currentUnit.MaxDelay = stats.MoveDelay
-					currentUnit.Mana = stats.MaxMana
-
-					if currentUnit.HP > stats.MaxHP {
-						currentUnit.HP = stats.MaxHP
-					}
-				}
-			}
-		}
-	}
+	transformIntoBear(bState)
 
 	// RATUNEK
 	if bState.CampaignData.EndCondition == endRescue &&

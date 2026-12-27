@@ -443,17 +443,18 @@ type battleState struct {
 	CampaignData     campaignData // Zawiera rzeczy związane wyprawą i obecną bitwą
 
 	// === PRZEDMIOTY I JEDNOSTKI NA MAPIE ===
-	Units            []*unit       // Żyjące jednostki
-	Buildings        []*building   // Działające budynki
-	NextUnitID       unitID        // Licznik do tworzenia nowych identyfikatorów dla jednostek
-	NextBuildingID   buildingID    // Licznik do tworzenia nowych identyfikatorów dla budynków
-	Board            *boardData    // Wszystko co związane z przechowywaniem współrzędnych na planszy
-	Projectiles      []*projectile // Pociski
-	HealingShrines   []point       // Wykaz współrzędnych miejsc leczenia
-	CorpsesList      []corpse      // Służy do wskazywania zwłok wg współrzędnych na potrzeby rysowania
-	BurningTilesList []*tile       // Służy do wskazania kafelków, które zostały podpalone
-	FallingTreesList []*tile       // Służy do wskazania kafelków z upadającymi drzewami
-	GhostsList       []*tile       // Służy do wskazywania jednostek z efektem ducha
+	Units                []*unit       // Żyjące jednostki
+	Buildings            []*building   // Działające budynki
+	NextUnitID           unitID        // Licznik do tworzenia nowych identyfikatorów dla jednostek
+	NextBuildingID       buildingID    // Licznik do tworzenia nowych identyfikatorów dla budynków
+	Board                *boardData    // Wszystko co związane z przechowywaniem współrzędnych na planszy
+	Projectiles          []*projectile // Pociski
+	HealingShrines       []point       // Wykaz współrzędnych miejsc leczenia
+	TransformationPoints []point       // Wykaz współrzędnych miejsc przemiany w niedźwiedzia
+	CorpsesList          []corpse      // Służy do wskazywania zwłok wg współrzędnych na potrzeby rysowania
+	BurningTilesList     []*tile       // Służy do wskazania kafelków, które zostały podpalone
+	FallingTreesList     []*tile       // Służy do wskazania kafelków z upadającymi drzewami
+	GhostsList           []*tile       // Służy do wskazywania jednostek z efektem ducha
 	// === UI I INTERAKCJA ===
 	GameCamera              rl.Camera2D      // Kamera widoku gry
 	CurrentSelection        selectionState   // Bieżące zaznaczenie
@@ -504,28 +505,21 @@ type enemyCacheEntry struct {
 // campaignData przechowuje przymioty bieżącej wyprawy
 // TODO: czemu nazywamy to „campaign” skoro dotyczy tylko bitwy?
 type campaignData struct {
-	Name               string // Imię postaci lub nazwa poziomu
-	TransformationType int    // Rodzaj przemiany TODO: Ogarnij, czy to nie powinno być w battleState
-	GeneratorTimer     int    // Licznik wytwarzacza (jednostek?)
-	Password           int    // Hasło TODO: powinno się to usunąć, bo nikt już nie zabezpiecza gry hasłem z instrukcji!
-	PasswordNumber     int    // Numer hasła
-	CurrentEventID     int    // Licznik zdarzeń (co to w ogóle jest?)
-	LevelsMilkLimit    uint16 // Wskaźnik Górnej granicy mleka dla wybranej misji
-	DecisionType       uint8  // NIE JESTEM PEWIEN: chyba rodzaj strategii SI (boardVillage, boardBattleDyn itd.)
+	Name            string // Imię postaci lub nazwa poziomu€
+	CurrentEventID  int    // Licznik zdarzeń (co to w ogóle jest?)
+	LevelsMilkLimit uint16 // Wskaźnik Górnej granicy mleka dla wybranej misji
+	DecisionType    uint8  // NIE JESTEM PEWIEN: chyba rodzaj strategii SI (boardVillage, boardBattleDyn itd.)
 	//  TODO: Ogarnij, czy to nie powinno być w battleState
 	GeneratorActive bool // Wskaźnik, czy wytwórstwo jednostek działa
 	//  TODO: Ogarnij, czy to nie powinno być w battleState
-	EndCondition        uint8 // Rodzaj zadania (endKillAll itd.) TODO: Ogarnij, czy to nie powinno być w battleState
-	TargetType          uint8 // Rodzaj celu do uratowania TODO: Ogarnij, czy to nie powinno być w battleState
-	VictoryPointX       uint8 // Współrzędna x miejsca zbornego  TODO: Ogarnij, czy to nie powinno być w battleState
-	VictoryPointY       uint8 // Współrzędna y miejsca zbornego TODO: Ogarnij, czy to nie powinno być w battleState
-	RescueTargetX       uint8 // Współrzędna x jednostki do uratowania TODO: Ogarnij, czy to nie powinno być w battleState
-	RescueTargetY       uint8 // Współrzędna y jednostki do uratowania TODO: Ogarnij, czy to nie powinno być w battleState
-	TransformationSiteX uint8 // Współrzędna x miejsca przemiany TODO: Ogarnij, czy to nie powinno być w battleState
-	TransformationSiteY uint8 // Współrzędna y miejsca przemiany TODO: Ogarnij, czy to nie powinno być w battleState
-	//  TODO: powinno się to usunąć, bo nikt już nie zabezpiecza gry hasłem z instrukcji!
-	LevelNumber uint8 // Numer poziomu
-	NextLevel   uint8 // Numer następnego poziomu (czemu tak, skoro niektóre udrażniają wiele poziomów)
+	EndCondition  uint8 // Rodzaj zadania (endKillAll itd.) TODO: Ogarnij, czy to nie powinno być w battleState
+	TargetType    uint8 // Rodzaj celu do uratowania TODO: Ogarnij, czy to nie powinno być w battleState
+	VictoryPointX uint8 // Współrzędna x miejsca zbornego  TODO: Ogarnij, czy to nie powinno być w battleState
+	VictoryPointY uint8 // Współrzędna y miejsca zbornego TODO: Ogarnij, czy to nie powinno być w battleState
+	RescueTargetX uint8 // Współrzędna x jednostki do uratowania TODO: Ogarnij, czy to nie powinno być w battleState
+	RescueTargetY uint8 // Współrzędna y jednostki do uratowania TODO: Ogarnij, czy to nie powinno być w battleState
+	LevelNumber   uint8 // Numer poziomu
+	NextLevel     uint8 // Numer następnego poziomu (czemu tak, skoro niektóre udrażniają wiele poziomów)
 }
 
 // === UI, PRZYCISKI I INNE TAKIE
@@ -574,10 +568,10 @@ type jsonAISettings struct {
 }
 
 type jsonSpecialLocations struct {
-	HealingShrine       *jsonPoint `json:"healingShrine,omitempty"`
-	TransformationPoint *jsonPoint `json:"transformationPoint,omitempty"`
-	VictoryPoint        *jsonPoint `json:"victoryPoint,omitempty"`
-	RescueTarget        *jsonPoint `json:"rescueTarget,omitempty"`
+	HealingShrines       []jsonPoint `json:"healingShrine,omitempty"`
+	TransformationPoints []jsonPoint `json:"transformationPoint,omitempty"`
+	VictoryPoint         *jsonPoint  `json:"victoryPoint,omitempty"`
+	RescueTarget         *jsonPoint  `json:"rescueTarget,omitempty"`
 }
 
 type jsonTerrainData struct {

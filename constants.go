@@ -871,7 +871,7 @@ const (
 )
 
 const (
-	firstCampaignFirstLevel uint8 = 15 // Pierwsza mapa pierwszej kampanii
+	firstCampaignFirstLevel uint8 = 1 // Pierwsza mapa pierwszej kampanii
 	// @reminder: @todo: Dodaj kolejne pierwsze poziomy.
 )
 

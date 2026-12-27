@@ -25,7 +25,7 @@ func (ut unitType) isHarmless() bool {
 
 // liveUnit zwraca true dla żywych jednostek, usunięte lub dopiero zabite = false
 func (u *unit) isAlive() bool {
-	return u != nil && u.Exists
+	return u != nil && u.HP > 0 && u.Exists
 }
 
 // increaseManaUnit zwiększa manę jednostki o amount.

@@ -158,8 +158,6 @@ func processMapTiles(bState *battleState) {
 				applyPalisadeProcessing(x, y, bState.Board)
 			case isWater(id):
 				applyWaterProcessing(x, y, bState.Board, snapshot)
-			case isHealingShrine(id):
-				bState.HealingShrines = append(bState.HealingShrines, point{X: x, Y: y})
 			}
 		}
 	}

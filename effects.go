@@ -69,7 +69,7 @@ func updateWorldTimers(bState *battleState) {
 }
 
 // healingShrine powinno leczyć i przywracać manę.
-// @todo: Należy powiązać czynność leczenia z animacją
+// @todo: Wyleczona jednostka sama powinna zejść ze leczącego miejsca!
 func healingShrine(bState *battleState) {
 	// jeżeli kapliczka może leczyć
 	for _, healingSpot := range bState.HealingShrines {
@@ -100,6 +100,42 @@ func healingShrine(bState *battleState) {
 				u.increaseManaUnit(1)
 			}
 		}
+	}
+}
+
+// tansformIntoBear odpowiada za przemienienie jednostek w niedźwiedzie
+// jeżeli weszły na kafelek „przemiany”. Budowa zbliżona do sprawdzonego
+// podejścia z kapliczkami leczniczymi.
+func transformIntoBear(bState *battleState) {
+	// 0 idziemy przez listę miejsc przemiany na danej mapie
+	// b) nie ma wcale (wcześniejsze wyjście?)
+	if len(bState.TransformationPoints) == 0 {
+		return
+	}
+	// a) są jakieś
+	for _, transformPoint := range bState.TransformationPoints {
+		// 1) wybieramy miejsce przemiany
+		transformTile := &bState.Board.tiles[transformPoint.X][transformPoint.Y]
+
+		// 2) sprawdzamy, czy ktoś na nim stoi
+		// 3b) jeżeli nie albo już niedźwiedź to sprawdzamy następne miejsce
+		if !transformTile.unit.isAlive() || transformTile.unit.Type == unitBear {
+			continue
+		}
+
+		// 3a) jeżeli tak przemieniamy - bezwarunkowe.
+		// kasujemy obecną jednostkę ← takie podejście jest ważne, bo pozwala przegrać misję.
+		// Jeżeli to „ważna jednostka” to przegra lub straci coś drogiego, ale odnawialnego
+		transformee := transformTile.unit
+		transformeeOwner := transformee.Owner
+
+		transformee.Exists = false
+		bState.decreasePopulation(transformee.Owner)
+		transformTile.unit = nil
+		transformee.unregisterFromBuilding()
+
+		// tworzymy nowego niedźwiedzia
+		bState.spawnUnit(unitBear, point{transformPoint.X, transformPoint.Y}, transformeeOwner)
 	}
 }
 

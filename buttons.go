@@ -93,14 +93,14 @@ func setupCampaignMenuButtons(ps *programState, bState *battleState) {
 }
 
 // Działanie przycisków w menu
-func startFirstCampaign(ps *programState, bState *battleState) {
+func startFirstCampaign(pState *programState, bState *battleState) {
 	// KROK 1: Ustalenie parametrów (Sztywno dla 1. kampanii)
 	startLevel := firstCampaignFirstLevel // (15)
 	enemyColor := getEnemyColor(startLevel)
 
 	// KROK 2: Reset Stanu Bitwy
 	bState.IsSinglePlayerGame = true
-	bState.DifficultyLevel = ps.SelectedDifficulty
+	bState.DifficultyLevel = pState.SelectedDifficulty
 
 	bState.HumanPlayerState.init(colorRed, 0)
 	bState.AIEnemyState.init(enemyColor, 0)
@@ -126,15 +126,15 @@ func startFirstCampaign(ps *programState, bState *battleState) {
 	bState.Board = &boardData{}
 
 	// KROK 3: Grafika (Assets)
-	ps.Assets.unloadBattleAssets()
+	pState.Assets.unloadBattleAssets()
 
 	activePlayers := []PlayerID{colorRed, enemyColor}
-	err := ps.Assets.loadBattleAssets(activePlayers)
+	err := pState.Assets.loadBattleAssets(activePlayers)
 	if err != nil {
 		log.Printf("KRYTYCZNY BŁĄD GRAFIKI: %v", err)
 
-		ps.CurrentState = mainMenuScreen
-		setupMainMenuButtons(ps, bState)
+		pState.CurrentState = mainMenuScreen
+		setupMainMenuButtons(pState, bState)
 
 		return
 	}
@@ -146,8 +146,8 @@ func startFirstCampaign(ps *programState, bState *battleState) {
 	if err != nil {
 		log.Printf("KRYTYCZNY BŁĄD BITWY: Nie udało się załadować poziomu %d: %v", startLevel, err)
 
-		ps.CurrentState = mainMenuScreen
-		setupMainMenuButtons(ps, bState)
+		pState.CurrentState = mainMenuScreen
+		setupMainMenuButtons(pState, bState)
 
 		return
 	}
@@ -157,5 +157,5 @@ func startFirstCampaign(ps *programState, bState *battleState) {
 	// playIntroSegment(ps, "s003_frames", "i003.wav")
 
 	// KROK 6: Start
-	ps.changeState(gameScreen, bState)
+	pState.changeState(gameScreen, bState)
 }

@@ -82,7 +82,6 @@ func (bld *building) registerUnit(uID unitID) bool {
 }
 
 // Wywoływana przez u.unregisterFromBuilding gdy jednostka zmarła.
-// @todo: co się dzieje z jednostkami, które sotajemy na początku bitwy?
 func (bld *building) unregisterUnit(unregisterUnitID unitID) {
 	// Przechodzimy przez listę jednostek zamieszkujących
 	for index, registeredUnitID := range bld.AssignedUnits {
@@ -93,7 +92,6 @@ func (bld *building) unregisterUnit(unregisterUnitID unitID) {
 
 			bld.Food--
 
-			// @reminder: próba sprawdzenia, czy to powoduje błąd
 			return
 		}
 	}
