@@ -8,13 +8,16 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
 
+const victoryPointVariantCount = 5
+
 type assetManager struct {
 	//              ↓ barwa gracza   ↓ ID atlasu np. UI, units1, units2
 	Atlases          [maxGameColors][atlasCount]rl.Texture2D
 	SpecialTextures  [specialCount]rl.Texture2D // Mapa Polski, Menu, etc.
 	WoodPanel        rl.Texture2D               // Nakładka widoczna w czasie bitwy po prawej stronie
 	CursorWhiteFrame rl.Texture2D               // Biała ramka wskazująca, która z naszych jednostek jest zaznaczona
-	loader           *assetLoader               // Wczytywacz
+	VictoryPoint     [victoryPointVariantCount]rl.Texture2D
+	loader           *assetLoader // Wczytywacz
 }
 
 func newAssetManager(loader *assetLoader) *assetManager {
@@ -49,6 +52,7 @@ func (am *assetManager) loadGlobalAssets(basePath string) error {
 
 	am.CursorWhiteFrame = rl.LoadTextureFromImage(img)
 	rl.SetTextureFilter(am.CursorWhiteFrame, rl.FilterPoint)
+	am.loadVictoryPointVariants()
 	rl.UnloadImage(img)
 
 	// 2. Nakładka UI (new_wood)
@@ -250,6 +254,13 @@ func (am *assetManager) unload() {
 			am.SpecialTextures[i] = rl.Texture2D{}
 		}
 	}
+
+	for i := range am.VictoryPoint {
+		if am.VictoryPoint[i].ID != 0 {
+			rl.UnloadTexture(am.VictoryPoint[i])
+			am.VictoryPoint[i] = rl.Texture2D{}
+		}
+	}
 }
 
 func (am *assetManager) getAtlas(id battleAtlasID, ownerColor PlayerID) rl.Texture2D {
@@ -291,4 +302,44 @@ func (am *assetManager) loadExternalAssets(basePath string) error {
 
 	am.WoodPanel = tex
 	return nil
+}
+
+func (am *assetManager) loadVictoryPointVariants() {
+	def := spriteRegistry[spriteVictoryPoint]
+	src := rl.NewRectangle(
+		float32(def.cropX), float32(def.cropY),
+		float32(def.cropWidth), float32(def.cropHeight),
+	)
+
+	full := rl.LoadImageFromTexture(am.Atlases[colorNone][atlasUI])
+	defer rl.UnloadImage(full)
+
+	for i := range 5 {
+		img := rl.ImageCopy(full)
+		rl.ImageCrop(img, src)
+
+		if i > 0 {
+			palette := victoryPointColors[i-1]
+
+			for y := int32(0); y < img.Height; y++ {
+				for x := int32(0); x < img.Width; x++ {
+					px := rl.GetImageColor(*img, x, y)
+					if px.A == 0 {
+						continue
+					}
+					for k := range min(len(playerColors), len(palette)) {
+						key := playerColors[k]
+						if px.R == key.R && px.G == key.G && px.B == key.B {
+							rl.ImageDrawPixel(img, x, y, palette[k])
+							break
+						}
+					}
+				}
+			}
+		}
+
+		am.VictoryPoint[i] = rl.LoadTextureFromImage(img)
+		rl.SetTextureFilter(am.VictoryPoint[i], rl.FilterPoint)
+		rl.UnloadImage(img)
+	}
 }

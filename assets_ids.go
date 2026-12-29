@@ -307,11 +307,6 @@ const (
 	spriteMagicShield01 = 686
 	spriteMagicShield02 = 687
 	spriteMagicShield03 = 688
-
-	// 4. JEDNOSTKI (700+)
-	// ID uint16 = 700 + (unitType * 200) + (Frame * 8) + Direction.
-	spriteUnitBaseID uint16 = 700
-	spriteUnitStep   uint16 = 200
 )
 
 const (

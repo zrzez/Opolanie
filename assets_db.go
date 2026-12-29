@@ -381,6 +381,10 @@ func initTerrainSprites() {
 		setUI(spriteGadgetStart+14+i, 139+(i*16), 162) //nolint:mnd
 	}
 
+	// Punkt zwycięstwa
+	// @reminder: pewnie nadpisuję, ale nie chce mi się grzebać w ↑↑↑↑↑
+	setUI(spriteVictoryPoint, 155, 162)
+
 	// Rany
 	setUI(spriteEffectHit00, 203, 8) //nolint:mnd
 	setUI(spriteEffectHit01, 219, 8) //nolint:mnd

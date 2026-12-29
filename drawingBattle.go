@@ -889,15 +889,13 @@ func drawSoil(startX, startY, endX, endY uint8, bState *battleState, pState *pro
 			case spriteGadget15:
 				frame := (bState.FireAnimationFrame + uint16(xAxis+yAxis)) % 4
 
-				drawSprite(pState.Assets, spriteGadget15, xPos, yPos, colorNone)
+				// @reminder: spriteGadget15 to punkt zwycięstwa - 29.12.2026
+				drawSprite(pState.Assets, spriteGadget14, xPos, yPos, colorNone)
 				drawSprite(pState.Assets, spriteFire04+frame, xPos, yPos, colorNone)
 
-			// D. Punkt Zwycięstwa (stare 301)
-			// @reminder: tekstura spriteVictoryPoint się nie rysuje 22.04.202
-			case spriteVictoryPoint:
-				// Animacja punktu zwycięstwa (zakładamy 4 klatki animacji w atlasie)
-				frame := (bState.FireAnimationFrame) % 4
-				drawSprite(pState.Assets, spriteVictoryPoint+frame, xPos, yPos, colorNone)
+				// D. Punkt Zwycięstwa (stare 301)
+
+				drawVictoryPoint(xPos, yPos, bState.FireAnimationFrame, pState)
 			}
 		}
 	}
@@ -1404,6 +1402,7 @@ func drawSelectionBox(bState *battleState) {
 
 func drawEffectsAndInterfaces(startX, startY, endX, endY uint8, bState *battleState, pState *programState) {
 	drawHealingShrines(bState, pState)
+	drawTransformationShrines(bState, pState)
 	drawBuildingsInterfaces(bState)
 	drawUnitsInterfaces(startX, startY, endX, endY, bState)
 }
@@ -1420,6 +1419,26 @@ func drawHealingShrines(bState *battleState, pState *programState) {
 		var tint rl.Color
 
 		if currentTile.unit != nil && currentTile.unit.HP < currentTile.unit.MaxHP {
+			tint = rl.White
+		} else {
+			tint = rl.Fade(rl.White, 0.7)
+		}
+
+		drawSpriteEx(animID, xPos, yPos, colorNone, tint, pState)
+	}
+}
+
+func drawTransformationShrines(bState *battleState, pState *programState) {
+	for _, shrine := range bState.TransformationPoints {
+		currentTile := &bState.Board.tiles[shrine.X][shrine.Y]
+		xPos := float32(shrine.X) * float32(tileWidth)
+		yPos := float32(shrine.Y) * float32(tileHeight)
+		frame := (bState.FireAnimationFrame + uint16(shrine.X+shrine.Y)) % 2 //nolint:mnd
+		animID := spriteEffectHeal00 + frame
+
+		var tint rl.Color
+
+		if currentTile.unit.isAlive() && currentTile.unit.Type != unitBear {
 			tint = rl.White
 		} else {
 			tint = rl.Fade(rl.White, 0.7)
@@ -1483,8 +1502,9 @@ func drawCursorSprite(pState *programState, cursorID uint16, pos rl.Vector2, sca
 	rl.DrawTexturePro(tex, srcRect, pState.RenderDestRect, pState.RenderOrigin, 0, rl.White)
 }
 
-func drawMilkBarVisualizer(bState *battleState, ps *programState) {
-	anchorX := ps.GameViewWidth
+// @todo: @reminder" muszę dodać zwrotkę pokazującą ile coś kosztuje mleka
+func drawMilkBarVisualizer(bState *battleState, pState *programState) {
+	anchorX := pState.GameViewWidth
 	barX := anchorX + milkBarOffsetX
 	barY := milkBarY
 	barWidth := milkBarWidth
@@ -1695,4 +1715,22 @@ func drawTripleIcon(tex rl.Texture2D, def spriteDef, btnRect rl.Rectangle) {
 	rl.DrawTexturePro(tex, sourceRect,
 		rl.NewRectangle(groupStartX+(2*iconOffsetX), yHigh, destW, destH),
 		textureOrigin, 0, rl.White)
+}
+
+// drawVictoryPoint odpowiada jedynie za rysowanie miejsca ucieczki.
+// @reminder: Zakłada istnienie osobnego atlasu dla nich.
+func drawVictoryPoint(x, y float32, frame uint16, ps *programState) {
+	tex := ps.Assets.VictoryPoint[frame%5]
+	if tex.ID == 0 {
+		return
+	}
+
+	def := spriteRegistry[spriteVictoryPoint]
+
+	rl.DrawTextureRec(
+		tex,
+		rl.NewRectangle(0, 0, float32(def.cropWidth), float32(def.cropHeight)),
+		rl.NewVector2(x+float32(def.offX), y+float32(def.offY)),
+		rl.White,
+	)
 }

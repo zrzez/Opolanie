@@ -240,12 +240,27 @@ const (
 // @todo: sprawdź ile to było w oryginale.
 const fallingTreeDamage uint16 = 10_000
 
-// @todo: jeszcze nie zrobione w drawingBattle, ale niezbędne!
-var victoryPointColors = []rl.Color{
-	{R: 252, G: 252, B: 188, A: 255}, //nolint:mnd    // LightYellow
-	rl.Yellow,                        // Yellow
-	rl.Gold,                          // DarkYellow
-	rl.Yellow,                        // Yellow
+var victoryPointColors = [4][3]rl.Color{
+	{ // głęboki bursztyn
+		{R: 120, G: 60, B: 0, A: 255},   //nolint:mnd
+		{R: 200, G: 120, B: 0, A: 255},  //nolint:mnd
+		{R: 240, G: 180, B: 40, A: 255}, //nolint:mnd
+	},
+	{ // złoto
+		{R: 140, G: 90, B: 0, A: 255},   //nolint:mnd
+		{R: 232, G: 160, B: 0, A: 255},  //nolint:mnd
+		{R: 252, G: 216, B: 60, A: 255}, //nolint:mnd
+	},
+	{ // jasne złoto
+		{R: 160, G: 120, B: 0, A: 255},   //nolint:mnd
+		{R: 248, G: 200, B: 20, A: 255},  //nolint:mnd
+		{R: 252, G: 240, B: 110, A: 255}, //nolint:mnd
+	},
+	{ // złoto (powrót)
+		{R: 140, G: 90, B: 0, A: 255},   //nolint:mnd
+		{R: 232, G: 160, B: 0, A: 255},  //nolint:mnd
+		{R: 252, G: 216, B: 60, A: 255}, //nolint:mnd
+	},
 }
 
 // Statystyki jednostek.
