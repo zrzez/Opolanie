@@ -893,8 +893,8 @@ func drawSoil(startX, startY, endX, endY uint8, bState *battleState, pState *pro
 				drawSprite(pState.Assets, spriteGadget14, xPos, yPos, colorNone)
 				drawSprite(pState.Assets, spriteFire04+frame, xPos, yPos, colorNone)
 
-				// D. Punkt Zwycięstwa (stare 301)
-
+			// D. Punkt Zwycięstwa (stare 301)
+			case spriteVictoryPoint:
 				drawVictoryPoint(xPos, yPos, bState.FireAnimationFrame, pState)
 			}
 		}
