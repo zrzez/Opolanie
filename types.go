@@ -341,6 +341,12 @@ type message struct {
 	positionY int    // Współrzędna y wiadomości
 }
 
+// @todo: @reminder: ownerID to klatka z chwili kliknięcia, nic go nie odświeża.
+// Podgląd wroga (selectObjectByClick) wypełnia CurrentSelection, ale nei ustawia IsSelected.
+// Problem pojawia się przy skradnięciu wrogiej krowy - na początku jest wroga, w miedzyczasie
+// nasza, ale kursor nie reaguje na to, wciąż mamy strzałkę zamiast białego krzyżyka.
+// Naprawienie tego to jakaś grubsza sparwa, bo chyba trzeba by zacząć odróżniać zaznaczenie
+// od podglądania wrogów i ujednolicenia zbierania świeżych wieści o włąścicielu obiektów.
 // Opisuje bieżący przedmiot zaznaczenia.
 type selectionState struct {
 	ownerID   PlayerID // Identyfikator zaznaczonego przedmiotu (colorRed, colorYellow itd.)
