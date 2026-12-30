@@ -36,6 +36,10 @@ func determineCursorState(bState *battleState, mousePos rl.Vector2, viewW, total
 	}
 
 	tileUnderCursor := &bState.Board.tiles[tileX][tileY]
+	// @reminder: targetOwner = -1 to jakaś tam próba pokazania, że nie ma niczego,
+	// ani jednostki ani budynku. Po czasie uważam, że nie jest to czytelne, ale niech będzie.
+	// Może kiedyś wymyślę coś lepszego. Nie można mylić tego z colorNone, bo takie występują
+	// normalnie na planszy np. jednostki do odbicia lub chyba palisady i mosty.
 	targetOwner := -1
 
 	var targetedBuilding *building // Potrzebujemy wiedzieć, czy to budynek
@@ -47,14 +51,16 @@ func determineCursorState(bState *battleState, mousePos rl.Vector2, viewW, total
 		targetedBuilding = tileUnderCursor.building
 	}
 
-	hasSelection := bState.CurrentSelection.selection.Kind == targetUnit && bState.CurrentSelection.ownerID == bState.PlayerID
+	hasCommandableUnits := bState.CurrentSelection.selection.Kind == targetUnit && bState.CurrentSelection.ownerID == bState.PlayerID
 
-	// @todo: przemyśl nazwy poniższych funkcji, bo są bardzo mylące.
-	if hasSelection {
-		return cursorForSelection(bState, tileUnderCursor, targetOwner, targetedBuilding, iState)
+	// @todo: @reminder: poniższe dwie funkcje wymagają przepisania, bo „commandCursor” na końcu ma
+	// „ramkowanie”, czyli coś co powinno być obsłużone przez selsectionCursor. Brakuje zwrotki „nie udało się
+	// dopasować rozkazu”.
+	if hasCommandableUnits {
+		return commandCursor(bState, tileUnderCursor, targetOwner, targetedBuilding, iState)
 	}
 
-	return cursorForNoSelection(targetOwner, bState.PlayerID)
+	return selectionCursor(targetOwner, bState.PlayerID)
 }
 
 // Zwraca zero dla kursora na planszy lub odpowiedni duszek w pozostałych przypadkach.
@@ -85,13 +91,14 @@ func checkScreenCursor(mousePos rl.Vector2, viewW, totalW, viewH float32) uint16
 	return 0
 }
 
-func cursorForSelection(bState *battleState, tileUnderCursor *tile, targetOwner int, targetBuilding *building, iState inputState) uint16 {
+func commandCursor(bState *battleState, tileUnderCursor *tile, targetOwner int, targetBuilding *building, iState inputState) uint16 {
 	if bState.MouseState == mouseStateWorking {
 		if isValidWorkTarget(targetBuilding, bState.PlayerID) && !iState.IsCtrlKeyDown {
 			return spriteBtnRepair
 		}
 		return spriteCursorStop
 	}
+
 	if bState.MouseState == mouseStateCasting {
 		return spriteCursorCrossRed
 	}
@@ -101,6 +108,9 @@ func cursorForSelection(bState *battleState, tileUnderCursor *tile, targetOwner 
 		return spriteCursorStop
 	}
 
+	// Tutaj gdzieś nie obsługuję przypadku: mam kilka swoich jednostek zaznaczonych i najeżdżam kursorem
+	// na swoją inną jednostkę. Teraz mam spriteCursorStop a powinna być biała ramka bo mogę odznaczyć obecną grupkę
+	// i zaznaczyć jedną jednostkę w ich miejsce.
 	anyMove, anyWork, anyAttack := false, false, false
 	for _, u := range selectedUnits {
 		cmdType, ok := resolveUnitRightClickCommand(u, tileUnderCursor, bState, iState)
@@ -126,10 +136,18 @@ func cursorForSelection(bState *battleState, tileUnderCursor *tile, targetOwner 
 	case anyMove:
 		return spriteCursorCrossWhite
 	}
-	return spriteCursorStop
+
+	switch targetOwner {
+	case -1: // nie było ani jednostek ani budynków
+		return spriteCursorStop
+	case int(bState.HumanPlayerState.PlayerID): // możemy zaznaczyć inną swoją jednostkę
+		return spriteCursorFrameWhite
+	default: // wróg, neutralny - możemy zaznaczyć
+		return spriteCursorFrameRed
+	}
 }
 
-func cursorForNoSelection(targetOwner int, playerID PlayerID) uint16 {
+func selectionCursor(targetOwner int, playerID PlayerID) uint16 {
 	// Wróg
 	if targetOwner != -1 && targetOwner != int(playerID) {
 		return spriteCursorFrameRed
