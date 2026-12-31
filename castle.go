@@ -15,7 +15,8 @@ import (
 func (playerS *playerState) init(factionID PlayerID, maxMilk uint16) {
 	playerS.PlayerID = factionID
 	playerS.MaxMilk = maxMilk
-	playerS.Milk = maxMilk // Początkowe mleko ustawione na MaxMilk
+	playerS.Milk = maxMilk    // Początkowe mleko ustawione na MaxMilk
+	playerS.knowledge.reset() // czyścimy co gracze widzieli i wiedzą o planszy
 }
 
 func (playerS *playerState) setCommand(cmd *command, bState *battleState) {

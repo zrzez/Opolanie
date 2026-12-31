@@ -29,7 +29,7 @@ func initBoard(bState *battleState) {
 			currentTile.textureID = spriteGrassStart
 			currentTile.unit = nil
 			currentTile.building = nil
-			currentTile.visibility = visibilityUnexplored // Na start wszystko czarne (gdy wdrożymy mgłę)
+			// currentTile.visibility = visibilityUnexplored // Na start wszystko czarne (gdy wdrożymy mgłę)
 
 			// Ustawianie przejezdności
 			// Granice mapy są nieprzejezdne

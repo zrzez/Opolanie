@@ -2,7 +2,9 @@ package main
 
 // types.go
 
-import rl "github.com/gen2brain/raylib-go/raylib"
+import (
+	rl "github.com/gen2brain/raylib-go/raylib"
+)
 
 // === Typy podstawowe i struktury ===
 
@@ -221,6 +223,7 @@ type buildingStats struct {
 	MaxHP         uint16 // Górna granica wytrzymałości
 	MaxFood       uint8  // Ile jednostek może być przypisanych do budynku
 	BaseTextureID uint16 // ID tekstury, 1x1 całość, 3x3 początek ciągu
+	SightRange    uint8  // Pole widzenia budynku; btć może będzie użyte przy mgle wojny
 	IsPalisade    bool   // Wskaźnik, czy budowla jest palisadą, potrzebna do napraw wrogich palisad
 }
 
@@ -264,7 +267,24 @@ type playerState struct {
 	CurrentPopulation uint8    // Do pilnowania liczby jednostek
 	CurrentBuildings  uint8    // Do pilnowania liczby budynków
 	// Brakuje określenia fazy, potrzebnej do SI
-	// Brakuje określenia górnych granic liczby budynków tudzież jednostek
+	// Brakuje okre,ślenia górnych granic liczby budynków tudzież jednostek
+
+	knowledge boardKnowledge // to co dany gracz wie o planszy
+}
+
+type boardKnowledge struct {
+	explored [boardMaxX][boardMaxY]bool     // raz odkryte zostaje na stałe - „wiemy jak wygląda to miejsce”
+	visible  [boardMaxX][boardMaxY]bool     // obecnie widoczne - „wiemy co się dzieje”
+	seen     [boardMaxX][boardMaxY]seenTile // dokładniejsze wieści o tym co zawierał zobaczyny kafelek
+}
+
+// seenTile to pamięć o jednym kafelku: co widzieliśmy po raz ostatni.
+// Wartość zerowa = nic nie pamiętamy (o odkryciu decyduje boardKnowledge.explored).
+type seenTile struct {
+	textureID     uint16       // ostatnio widziana tekstura: teren, grafika budynku
+	bldType       buildingType // Bardziej łatanie niż właściwe rozwiązanie, ale buildingNone = brak budynku
+	bldOwner      PlayerID     // właściciel budynku; colorNone dla palisad i mostów, dlatego buildingNone potrzebne
+	corpsesSprite uint16       // duszek zwłok z chwili ostatniego obserwowania; 0 = brak zwłok
 }
 
 type (
@@ -380,7 +400,7 @@ type tile struct {
 	building     *building
 	movementCost float64 // drożność kafelka. Dla A*.
 	// --- MGŁA WOJNY ---
-	visibility      visibilityState
+	//visibility      visibilityState
 	ashIntensity    float32
 	currentAshAlpha float32
 	textureID       uint16 // ID grafiki np. trawa, droga
@@ -480,6 +500,8 @@ type battleState struct {
 	DifficultyLevel       difficultyLevel // Poziom trudności
 	GameSpeed             uint16          // Szybkość gry
 	IsSinglePlayerGame    bool            // Wskaźnik, czy gra jednoosobowa
+	FogOfWarEnabled       bool            // Przełącznik mgły wojny; false = wszystko widoczne (jak dotąd)
+	BuildingsProvideSight bool            // false = tylko jednostki odsłaniają (wariant „a”); true = także ukończone budynki (wariant „b”)
 	CheatsEnabled         bool            // Wskaźnik, czy oszustwa są dozwolone
 	CheatSequenceProgress int             // Do sprawdzania, czy wpisujemy prawidłowe oszustwa
 	BattleOutcome         uint8           // Wynik gry ( 0 = trwa, endKillAll, endRescue itd.)

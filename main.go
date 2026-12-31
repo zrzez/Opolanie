@@ -756,7 +756,9 @@ func newBattleState(pState *programState) *battleState {
 		CurrentLevel:          0,
 		DifficultyLevel:       pState.SelectedDifficulty,
 		GameSpeed:             defaultGameSpeedLevel,
-		IsSinglePlayerGame:    true, // To zazwyczaj prawda, ale Handler może zmienić
+		IsSinglePlayerGame:    true,  // Raczej do wyrzucenia
+		FogOfWarEnabled:       true,  // chyba oczywiste i nie mówię to o AC
+		BuildingsProvideSight: false, // fałsz = tylko jednostki widzą; prawda = jednostki oraz budynki widzą
 		CheatsEnabled:         false,
 		CheatSequenceProgress: 0,
 		BattleOutcome:         0,

@@ -284,7 +284,7 @@ func (u *unit) castMagicSight(board *boardData) bool {
 				if i <= boardMaxX && j <= boardMaxY {
 					// @todo: czemu 18?!
 					if math.Abs(float64(u.X-i))+math.Abs(float64(u.Y-j)) < 18 {
-						board.tiles[i][j].visibility = visibilityVisible
+						// board.tiles[i][j].visibility = visibilityVisible
 					}
 				}
 			}

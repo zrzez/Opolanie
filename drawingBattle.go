@@ -1007,25 +1007,31 @@ func drawUnits(boardRow, startX, endX uint8, bState *battleState, pState *progra
 	}
 }
 
-func drawCorpses(y, startX, endX uint8, bState *battleState, ps *programState) {
+// spriteID zwraca duszka zwłok odpowiedniego dla bieżącej fazy rozkładu.
+// Wspólne dla rysowania (drawCorpses) i pamięci mgły wojny (rememberCorpses).
+// @reminder: @todo: pewnie trzeba będzie to wrzucić do innego pliku. Teraz może zostać.
+func (c *corpse) spriteID() uint16 {
+	switch c.Phase {
+	case corpsesPhase2:
+		return spriteEffectskeleton00 + uint16(c.SkeletonType)
+	case corpsesPhase1:
+		return corpseSprites[c.UnitType].Decay
+	default:
+		return corpseSprites[c.UnitType].Fresh
+	}
+}
+
+func drawCorpses(y, startX, endX uint8, bState *battleState, pState *programState) {
 	for _, currentCorpse := range bState.CorpsesList {
 		if currentCorpse.Y == y && currentCorpse.X >= startX && currentCorpse.X < endX {
 			posX := float32(currentCorpse.X) * float32(tileWidth)
 			posY := float32(currentCorpse.Y) * float32(tileHeight)
 
-			switch currentCorpse.Phase {
-			case corpsesPhase2:
-				cid := spriteEffectskeleton00 + uint16(currentCorpse.SkeletonType)
+			if currentCorpse.Phase == corpsesPhase2 {
 				tint := rl.Fade(rl.White, float32(currentCorpse.Alpha)/corpsesMaxAlpha)
-				drawSpriteEx(cid, posX, posY, colorNone, tint, ps)
-
-			case corpsesPhase1:
-				ids := corpseSprites[currentCorpse.UnitType]
-				drawSprite(ps.Assets, ids.Decay, posX, posY, currentCorpse.Owner)
-
-			default:
-				ids := corpseSprites[currentCorpse.UnitType]
-				drawSprite(ps.Assets, ids.Fresh, posX, posY, currentCorpse.Owner)
+				drawSpriteEx(currentCorpse.spriteID(), posX, posY, colorNone, tint, pState)
+			} else {
+				drawSprite(pState.Assets, currentCorpse.spriteID(), posX, posY, currentCorpse.Owner)
 			}
 		}
 	}

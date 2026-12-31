@@ -515,37 +515,37 @@ var buildingDefs = map[buildingType]buildingStats{
 	{
 		Name:  "Budynek Główny",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: buildingMainCost, MaxHP: buildingMainMaxHP, MaxFood: buildingZeroMaxFood,
-		BaseTextureID: spriteConstructionStart, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
 	},
 	//nolint:mnd
 	buildingBarn: {
 		Name:  "Obora",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: 0, MaxHP: buildingBarnMaxHP, MaxFood: buildingBarnMaxFood,
-		BaseTextureID: spriteConstructionStart, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
 	},
 	//nolint:mnd
 	buildingBarracks: {
 		Name:  "Chata mieszkalna",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: 0, MaxHP: buildingBarracksMaxHP, MaxFood: buildingBarracksMaxFood,
-		BaseTextureID: spriteConstructionStart, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
 	},
 	//nolint:mnd
 	buildingTemple: {
 		Name:  "Dwór mocy",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: 0, MaxHP: buildingTempleMaxHP, MaxFood: buildingTempleMaxFood,
-		BaseTextureID: spriteConstructionStart, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
 	},
 	//nolint:mnd
 	buildingBarracks2: {
 		Name:  "Chata wojów",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: 0, MaxHP: buildingBarracks2MaxHP, MaxFood: buildingBarracks2MaxFood,
-		BaseTextureID: spriteConstructionStart, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
 	}, // @todo ILE TO KOSZTOWAŁO?!
 	//nolint:mnd
 	buildingAcademy: {
 		Name:  "Dwór rycerza",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: 0, MaxHP: buildingAcademyMaxHP, MaxFood: buildingAcademyMaxFood,
-		BaseTextureID: spriteConstructionStart, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
 	},
 	//nolint:mnd
 	buildingPalisade: {
@@ -706,7 +706,8 @@ var unitTypeMap = map[string]unitType{
 
 const (
 	// Przypisanie wartości liczbowych każdemu z rodzajów jednostek.
-	unitCow         unitType              = iota // Krowa
+	unitNone        unitType              = iota // potrzebne do mgły wojny
+	unitCow                                      // Krowa
 	unitAxeman                                   // Drwal
 	unitArcher                                   // Łucznik
 	unitPriestess                                // Kapłanka
@@ -719,21 +720,21 @@ const (
 	unitShepherd                                 // Pastuch
 	unitMage                                     // Mag
 	unitCrossbowman                              // Kusznik
-	unitNone                                     // Zapychacz jakiś @todo: usuń później.
 	unitTypeCount   = unitCrossbowman + 1        // @reminder: nie wiem na ile to potrzebne;zawsze ostatnie
 )
 
 const (
 	// Przypisanie wartości liczbowych każdemu z budynków.
-	buildingMain      buildingType = iota + 1 // Budynek główny
-	buildingBarn                              // Obora
-	buildingBarracks                          // Chata mieszkalna
-	buildingTemple                            // Dwór mocy
-	buildingBarracks2                         // Chata wojów
-	buildingAcademy                           // Dwór
-	buildingPalisade                          // Palisada
-	buildingBridge                            // Most
-	buildingRoad                              // Droga @reminder: nie wiem, czy tak zostanie na dłużej
+	buildingNone      buildingType = iota // brak budynku, potrzebny do mgły wojny
+	buildingMain                          // Budynek główny
+	buildingBarn                          // Obora
+	buildingBarracks                      // Chata mieszkalna
+	buildingTemple                        // Dwór mocy
+	buildingBarracks2                     // Chata wojów
+	buildingAcademy                       // Dwór
+	buildingPalisade                      // Palisada
+	buildingBridge                        // Most
+	buildingRoad                          // Droga @reminder: nie wiem, czy tak zostanie na dłużej
 )
 
 // Rzeczy związane z budynkami.

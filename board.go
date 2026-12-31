@@ -492,3 +492,131 @@ func getClosestOccupiedTile(attackerTile *point, occupiedTiles *[]point) (*point
 
 	return &point{X: closestX, Y: closestY}, true
 }
+
+// =================
+// RZECZY ZWIĄZANE Z MGŁĄ WOJNY
+// Być może później przeniosę, ale teraz pasują tutaj doskonale
+
+// see oznacza kafelek jako widziany i zobaczony oraz zapisuje w pamięci jego stan.
+// Pilnuje, żeby nie wyjść poza planszę.
+func (bK *boardKnowledge) see(p point, board *boardData) {
+	if p.X >= boardMaxX || p.Y >= boardMaxY {
+		return
+	}
+
+	currentTile := &board.tiles[p.X][p.Y]
+
+	bK.visible[p.X][p.Y] = true
+	bK.explored[p.X][p.Y] = true
+
+	memory := &bK.seen[p.X][p.Y]
+	memory.textureID = currentTile.textureID
+
+	// Podejrzewam, że nie da się inaczej oznaczyć „brak budynku”
+	// w strukturze seenTile więc korzystam z bldType = buildingNone
+	// do oznaczenia, że niczego tam nie ma. Może kiedyś coś lepszego wymyślę..
+	if currentTile.building != nil {
+		memory.bldType = currentTile.building.Type
+		memory.bldOwner = currentTile.building.Owner
+	} else {
+		memory.bldType = buildingNone
+		// To może być problematyczne
+		// palisady i mosty ↓↓↓↓↓ mają taką barwę domyślnie
+		memory.bldOwner = colorNone
+	}
+
+	memory.corpsesSprite = 0
+}
+
+// markSight odsłania kwadrat kafelków widzianych przez obserwatora
+func (bK *boardKnowledge) markSight(observerX, observerY, sightRange uint8, board *boardData) {
+	firstTileX := observerX - min(observerX, sightRange)
+	lastTileX := min(observerX+sightRange, boardMaxX-1)
+	firstTileY := observerY - min(observerY, sightRange)
+	lastTileY := min(observerY+sightRange, boardMaxY-1)
+
+	for discoveredTileX := firstTileX; discoveredTileX <= lastTileX; discoveredTileX++ {
+		for discoveredTileY := firstTileY; discoveredTileY <= lastTileY; discoveredTileY++ {
+			bK.see(point{X: discoveredTileX, Y: discoveredTileY}, board)
+		}
+	}
+}
+
+// rememberCorpses tworzy listę zwłok, które widzi gracz.
+// Zapamiętujemy ich bieżący stan.
+func (bK *boardKnowledge) rememberCorpses(corpses []corpse) {
+	for corpseIndex := range corpses {
+		corpse := &corpses[corpseIndex]
+
+		if bK.visible[corpse.X][corpse.Y] {
+			bK.seen[corpse.X][corpse.Y].corpsesSprite = corpse.spriteID()
+		}
+	}
+}
+
+// reset czyści całą wiedzę gracza. Przydatne przy nowych planszach
+func (bK *boardKnowledge) reset() {
+	clear(bK.explored[:])
+	clear(bK.visible[:])
+	clear(bK.seen[:])
+}
+
+// stateAt zwraca informację co do widoczności/odkrycia kafelka.
+// Obsługuje visbile true explored true, visible false explored true
+// visible false explored false oraz panika jeżeli żadne z tych.
+func (bK *boardKnowledge) stateAt(p point) visibilityState {
+	switch {
+	case bK.visible[p.X][p.Y] && bK.explored[p.X][p.Y]: // w zasięgu wzroku
+		return visibilityVisible
+	case !bK.visible[p.X][p.Y] && bK.explored[p.X][p.Y]: // kiedyś widzieliśmy
+		return visibilityFog
+	case !bK.visible[p.X][p.Y] && !bK.explored[p.X][p.Y]: // nigdy tam nie byliśmy
+		return visibilityUnexplored
+	default: // coś poszlo pieruńsko źle z programem
+		panic("UWAGA BŁĄD W bK.stateAt(), przypadek NIEMOŻLIWY")
+	}
+}
+
+// clearVisible odpowiada za czyszczenie co tyknięcie informacji
+// o tym, co gracz widzi na bieżąco
+func (bK *boardKnowledge) clearVisible() {
+	clear(bK.visible[:])
+}
+
+// updateKnowledge odświeża wiedzę wszystkich graczy o planszy na koniec tyknięcia logiki.
+// Jeżeli mgła wojny jest wyłączona, to zużywacze traktują wtedy wszystko jako widoczne.
+func (bState *battleState) updateKnowledge() {
+	if !bState.FogOfWarEnabled {
+		return
+	}
+
+	bState.HumanPlayerState.refreshKnowledge(bState)
+	bState.AIEnemyState.refreshKnowledge(bState)
+}
+
+// refreshKnowledge odświeża wiedzę o planszy dla wybranego gracza
+func (playerS *playerState) refreshKnowledge(bState *battleState) {
+	bK := &playerS.knowledge
+	bK.clearVisible()
+
+	for _, u := range bState.Units {
+		if u.isAlive() && u.Owner == playerS.PlayerID {
+			bK.markSight(u.X, u.Y, u.SightRange, bState.Board)
+		}
+	}
+
+	if bState.BuildingsProvideSight {
+		for _, bld := range bState.Buildings {
+			if !bld.Exists || bld.IsUnderConstruction || bld.Owner != playerS.PlayerID {
+				continue
+			}
+
+			bldCenterX, bldCenterY, ok := bld.getCenter()
+			if ok {
+				bK.markSight(bldCenterX, bldCenterY, buildingDefs[bld.Type].SightRange, bState.Board)
+			}
+		}
+	}
+
+	bK.rememberCorpses(bState.CorpsesList)
+}

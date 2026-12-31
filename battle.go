@@ -154,7 +154,10 @@ func updateGame(bState *battleState) {
 	// @todo: do zrobienia, nie sprawdzałem jeszcze czy w ogóle działają
 	handleLevelEvents(bState)
 
-	// 12. Wiadomość
+	// 12.ODkrywanie mapy oraz mgłą wojny
+	bState.updateKnowledge()
+
+	// 13. Wiadomość
 	// @todo: nie wiem nawet po co to jest!
 	updateMessageTimer(bState)
 }
