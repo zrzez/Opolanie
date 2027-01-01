@@ -474,3 +474,25 @@ func (bState *battleState) resolveDeaths() {
 		u.unregisterFromBuilding()
 	}
 }
+
+// tworzy widza obserwującego dane miejsce przez jakiś czas. Ponowne rzucenie w tym samym miejscu
+// nie przedłuża życia a tworzy nowego. Używam wyłącznie przy spellMagicSight.
+func (bState *battleState) addSightSource(owner PlayerID, position point) {
+	watcher := sightSource{owner: owner, position: position, createdTick: bState.LogicTickCounter}
+	bState.sightSource = append(bState.sightSource, &watcher)
+}
+
+// updateSightSources jest z definicji poukładanym wycinskiem, rośnie od najstarszych do najnowszych widzów.
+// Dzięki temu widzowie o najniższym indeksie to pierwsi kandydaci do usunięcia, bo przestały być czynne.
+func (bState *battleState) updateSightSources() {
+	for len(bState.sightSource) > 0 { // jeżeli nie ma żadnego widza to nic nie robimy!
+		isActive := bState.LogicTickCounter-bState.sightSource[0].createdTick < spellMagicSightTime
+
+		if isActive {
+			// po natrafieniu na czynnego widza możemy wyjść, bo reszta też taka już będzie
+			return
+		}
+
+		bState.sightSource = bState.sightSource[1:]
+	}
+}

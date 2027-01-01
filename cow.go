@@ -155,7 +155,7 @@ func (u *unit) returnToBarnArea(bState *battleState) {
 
 	for _, coord := range coords {
 		if bState.Board.tiles[coord.X][coord.Y].isWalkable && bState.Board.tiles[coord.X][coord.Y].unit == nil {
-			tempPath := findPath(bState.Board, u, u.X, u.Y, coord.X, coord.Y, u.Path)
+			tempPath := findPath(bState, u, u.X, u.Y, coord.X, coord.Y, u.Path)
 			if tempPath != nil && len(tempPath) < minPathLen {
 				minPathLen = len(tempPath)
 				bestX, bestY = coord.X, coord.Y
@@ -387,6 +387,16 @@ type categorizedGrass struct {
 func findReachableGrassBFS(u *unit, bState *battleState, maxCowSteps int8) categorizedGrass {
 	var collectedTiles categorizedGrass
 
+	// Krowę można wypasać jedynie na wcześniej poznanych miejscach
+	// @todo: @reminder: krowa ma to w nosie!!! muszę naprawić później 01.01.2027
+	var ownerK *boardKnowledge
+	switch u.Owner {
+	case bState.HumanPlayerState.PlayerID:
+		ownerK = &bState.HumanPlayerState.knowledge
+	case bState.AIEnemyState.PlayerID:
+		ownerK = &bState.AIEnemyState.knowledge
+	}
+
 	// Siatka 7x7 wokół krowy
 	var cowCheckedTiles [7][7]bool
 	cowCheckedTiles[3][3] = true // bieżące położenie krowy
@@ -436,6 +446,11 @@ func findReachableGrassBFS(u *unit, bState *battleState, maxCowSteps int8) categ
 
 				// Sprawdzenie, czy można na nim stanąć
 				if !bState.Board.isValidWalkableTile(globalX, globalY) || bState.Board.tiles[globalX][globalY].isBurning {
+					continue
+				}
+
+				// Jeżeli dany kafelek nigdy wcześniej nie był odwiedzony, to krowa się tam nie wszęda sama
+				if ownerK != nil && ownerK.stateAt(point{X: uint8(globalX), Y: uint8(globalY)}) == visibilityUnexplored {
 					continue
 				}
 

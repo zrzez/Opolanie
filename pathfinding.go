@@ -62,6 +62,7 @@ func (h *nodeHeap) Pop() any {
 const (
 	maxPathfindingIterations = 10000
 	maxNodes                 = 256 * 256
+	heuristicTieBreakScale   = 1e-5
 )
 
 var (
@@ -71,7 +72,19 @@ var (
 
 // odnajduje ścieżkę do celu używając algo A*.
 // @todo: powinno przyjmować point zamiast uint8.
-func findPath(board *boardData, mover *unit, startX, startY, endX, endY uint8, buffer []point) []point {
+func findPath(bState *battleState, mover *unit, startX, startY, endX, endY uint8, buffer []point) []point {
+	board := bState.Board
+
+	// Jednostka zamierza drogę tylko po tym, co zna jej właściciel.
+	// Nieodkryte są nieprzechodnie dla zamiarowania. Nie ma skrótów przez nieznane
+	var knowledge *boardKnowledge
+	switch mover.Owner {
+	case bState.HumanPlayerState.PlayerID:
+		knowledge = &bState.HumanPlayerState.knowledge
+	case bState.AIEnemyState.PlayerID:
+		knowledge = &bState.AIEnemyState.knowledge
+	}
+
 	currentGeneration++
 
 	if currentGeneration == 0 {
@@ -97,6 +110,9 @@ func findPath(board *boardData, mover *unit, startX, startY, endX, endY uint8, b
 
 	heap.Init(open)
 	heap.Push(open, startIndex)
+
+	// Bez tego dodatku niestety jednostki chodzą zygzakiem. Próba wyprostowania dróg bez karania.
+	startGoalX, startGoalY := int(startX)-int(endX), int(startY)-int(endY)
 
 	iterations := 0
 	for open.Len() > 0 {
@@ -131,6 +147,10 @@ func findPath(board *boardData, mover *unit, startX, startY, endX, endY uint8, b
 					continue
 				}
 
+				if knowledge != nil && knowledge.stateAt(point{X: uint8(checkX), Y: uint8(checkY)}) == visibilityUnexplored {
+					continue
+				}
+
 				if !isWalkableUnit(board, uint8(checkX), uint8(checkY), mover) {
 					continue
 				}
@@ -145,12 +165,12 @@ func findPath(board *boardData, mover *unit, startX, startY, endX, endY uint8, b
 						// Znaleźliśmy lepszą ścieżkę – aktualizujemy
 						existingNode.parent = currentIndex
 						existingNode.goCost = newGoCost
-						existingNode.heuristicCost = calcHeuristic(checkX, checkY, int(endX), int(endY))
+						existingNode.heuristicCost = calcHeuristic(checkX, checkY, int(endX), int(endY), startGoalX, startGoalY)
 						existingNode.finalCost = newGoCost + existingNode.heuristicCost
 						heap.Fix(open, int(existingNode.heapIndex))
 					}
 				} else {
-					hCost := calcHeuristic(checkX, checkY, int(endX), int(endY))
+					hCost := calcHeuristic(checkX, checkY, int(endX), int(endY), startGoalX, startGoalY)
 					sharedNodePool[index] = pathNode{
 						parent:        currentIndex,
 						generation:    currentGeneration,
@@ -259,7 +279,9 @@ func calculateMoveCost(toX, toY int, board *boardData) float32 {
 	return cost
 }
 
-func calcHeuristic(fromX, fromY, toX, toY int) float32 {
+// Droga jest „równie droga” w każdym z 8 kierunków, więc nie karzemy za chodzenie po przekątnych.
+// Wolimy jednak, żeby nie chodziły zygzakiem.
+func calcHeuristic(fromX, fromY, toX, toY, startGoalX, startGoalY int) float32 {
 	dx := toX - fromX
 
 	if dx < 0 {
@@ -272,11 +294,21 @@ func calcHeuristic(fromX, fromY, toX, toY int) float32 {
 		dy = -dy
 	}
 
+	h := float32(dy)
+
 	if dx > dy {
-		return float32(dx)
+		h = float32(dx)
 	}
 
-	return float32(dy)
+	// Odchylenie węzła od prostej start→cel (iloczyn wektorowy). Zerowe na prostej,
+	// rośnie wraz z zbaczaniem z niej
+	cross := (fromX-toX)*startGoalY - startGoalX*(fromY-toY)
+
+	if cross < 0 {
+		cross = -cross
+	}
+
+	return h + float32(cross)*heuristicTieBreakScale
 }
 
 // W założeniu wykorzystujemy u.Path aby uniknać tworzenia wycinków.

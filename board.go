@@ -436,7 +436,7 @@ func findTileForAttacking(attacker *unit, targetU *unit, targetBld *building, ta
 }
 
 // Odpowiada za wybranie kafelka o najkrótszej drodze.
-func findBestReachableTile(u *unit, validCoords []point, board *boardData) (point, error) {
+func findBestReachableTile(u *unit, validCoords []point, bState *battleState) (point, error) {
 	if u.Type == unitMage {
 		if newReachableTile, ok := getClosestOccupiedTile(&point{X: u.X, Y: u.Y}, &validCoords); ok {
 			return *newReachableTile, nil
@@ -451,7 +451,7 @@ func findBestReachableTile(u *unit, validCoords []point, board *boardData) (poin
 	found := false
 
 	for _, coord := range validCoords {
-		path := findPath(board, u, u.X, u.Y, coord.X, coord.Y, u.Path)
+		path := findPath(bState, u, u.X, u.Y, coord.X, coord.Y, u.Path)
 
 		if path != nil && len(path) < minPathLen {
 			minPathLen = len(path)
@@ -512,12 +512,19 @@ func (bK *boardKnowledge) see(p point, board *boardData) {
 	memory := &bK.seen[p.X][p.Y]
 	memory.textureID = currentTile.textureID
 
-	// Podejrzewam, że nie da się inaczej oznaczyć „brak budynku”
+	// Podejrzewam, że nie da się inaczej oznaczyć „brak budynku”
 	// w strukturze seenTile więc korzystam z bldType = buildingNone
-	// do oznaczenia, że niczego tam nie ma. Może kiedyś coś lepszego wymyślę..
+	// do oznaczenia, że niczego tam nie ma. Może kiedyś coś lepszego wymyślę.
+	// Całość wzbudza mój niesmak, ale najpierw niech zadziała, później pokręcę nosem.
 	if currentTile.building != nil {
-		memory.bldType = currentTile.building.Type
-		memory.bldOwner = currentTile.building.Owner
+		bld := currentTile.building
+		memory.bldOwner = bld.Owner
+		// Do pewnego etapu budowy nie można odgadnąć, jaki budynek powstanie.
+		if bld.IsUnderConstruction && bld.ConstructionPhase < constructionMid {
+			memory.bldType = buildingNone
+		} else {
+			memory.bldType = bld.Type
+		}
 	} else {
 		memory.bldType = buildingNone
 		// To może być problematyczne
@@ -526,17 +533,27 @@ func (bK *boardKnowledge) see(p point, board *boardData) {
 	}
 
 	memory.corpsesSprite = 0
+	memory.corpsesOwner = colorNone
 }
 
-// markSight odsłania kwadrat kafelków widzianych przez obserwatora
+// markSight odsłania zbiór kafelków, próbując osiągnąć kształt O, widzianych przez patrzącego.
 func (bK *boardKnowledge) markSight(observerX, observerY, sightRange uint8, board *boardData) {
 	firstTileX := observerX - min(observerX, sightRange)
 	lastTileX := min(observerX+sightRange, boardMaxX-1)
 	firstTileY := observerY - min(observerY, sightRange)
 	lastTileY := min(observerY+sightRange, boardMaxY-1)
 
+	squaredSightRange := int(sightRange) * int(sightRange)
+
 	for discoveredTileX := firstTileX; discoveredTileX <= lastTileX; discoveredTileX++ {
 		for discoveredTileY := firstTileY; discoveredTileY <= lastTileY; discoveredTileY++ {
+
+			distanceX := int(discoveredTileX) - int(observerX)
+			distanceY := int(discoveredTileY) - int(observerY)
+			if distanceX*distanceX+distanceY*distanceY > squaredSightRange {
+				continue
+			}
+
 			bK.see(point{X: discoveredTileX, Y: discoveredTileY}, board)
 		}
 	}
@@ -550,6 +567,7 @@ func (bK *boardKnowledge) rememberCorpses(corpses []corpse) {
 
 		if bK.visible[corpse.X][corpse.Y] {
 			bK.seen[corpse.X][corpse.Y].corpsesSprite = corpse.spriteID()
+			bK.seen[corpse.X][corpse.Y].corpsesOwner = corpse.Owner
 		}
 	}
 }
@@ -577,6 +595,12 @@ func (bK *boardKnowledge) stateAt(p point) visibilityState {
 	}
 }
 
+// knownBuildingAt zwraca zapamiętany rodzaj i właściciela budynku.
+// buildingNone = brak znanego budynku albo plac budowy o nieznanym typie.
+func (bK *boardKnowledge) knownBuildingAt(p point) (buildingType, PlayerID) {
+	return bK.seen[p.X][p.Y].bldType, bK.seen[p.X][p.Y].bldOwner
+}
+
 // clearVisible odpowiada za czyszczenie co tyknięcie informacji
 // o tym, co gracz widzi na bieżąco
 func (bK *boardKnowledge) clearVisible() {
@@ -584,9 +608,19 @@ func (bK *boardKnowledge) clearVisible() {
 }
 
 // updateKnowledge odświeża wiedzę wszystkich graczy o planszy na koniec tyknięcia logiki.
-// Jeżeli mgła wojny jest wyłączona, to zużywacze traktują wtedy wszystko jako widoczne.
+// Uwzględnia wyłączenie mgły wojny.
 func (bState *battleState) updateKnowledge() {
+	// jeżeli z jakiegoś powodu gracz nie chce mgły, to każde explored jest visible
 	if !bState.FogOfWarEnabled {
+		for column := range boardMaxX {
+			for row := range boardMaxY {
+				bState.HumanPlayerState.knowledge.visible[column][row] = true
+				bState.HumanPlayerState.knowledge.explored[column][row] = true // @reminder: później nie napisywać żeby nie odkrywać całej planszy
+				bState.AIEnemyState.knowledge.visible[column][row] = true
+				bState.AIEnemyState.knowledge.explored[column][row] = true // @reminder: później nie napisywać żeby nie odkrywać całej planszy
+			}
+		}
+
 		return
 	}
 
@@ -615,6 +649,12 @@ func (playerS *playerState) refreshKnowledge(bState *battleState) {
 			if ok {
 				bK.markSight(bldCenterX, bldCenterY, buildingDefs[bld.Type].SightRange, bState.Board)
 			}
+		}
+	}
+
+	for _, watcher := range bState.sightSource {
+		if watcher.owner == playerS.PlayerID {
+			bK.markSight(watcher.position.X, watcher.position.Y, spellMagicSightRange, bState.Board)
 		}
 	}
 

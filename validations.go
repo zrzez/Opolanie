@@ -362,6 +362,16 @@ func drawConstructionValidationBox(bState *battleState, pState *programState, iS
 			cx := startX + dx
 			cy := startY + dy
 
+			if cx >= boardMaxX || cy >= boardMaxY {
+				tileStates[dy][dx] = 0
+				continue
+			}
+
+			if bState.HumanPlayerState.knowledge.stateAt(point{X: cx, Y: cy}) != visibilityVisible {
+				tileStates[dy][dx] = 3
+				continue
+			}
+
 			rawColor := validationBoxColor(cx, cy, bState)
 
 			var state uint8
@@ -395,6 +405,8 @@ func drawConstructionValidationBox(bState *battleState, pState *programState, iS
 				}
 			case 2:
 				finalColor = rl.DarkGreen
+			case 3:
+				finalColor = rl.Gray
 			}
 
 			finalColor = rl.Fade(finalColor, 0.3)

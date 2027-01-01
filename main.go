@@ -728,6 +728,7 @@ func newBattleState(pState *programState) *battleState {
 		BurningTilesList: make([]*tile, 0, 100),
 		FallingTreesList: make([]*tile, 0, 100),
 		GhostsList:       make([]*tile, 0, 100),
+		sightSource:      make([]*sightSource, 0, 10), // * czy nie *?
 
 		// Inicjalizacja struktur graczy wartościami zerowymi/pustymi
 		// Handler nadpisze PlayerID i Milk właściwymi danymi przed startem
@@ -756,9 +757,10 @@ func newBattleState(pState *programState) *battleState {
 		CurrentLevel:          0,
 		DifficultyLevel:       pState.SelectedDifficulty,
 		GameSpeed:             defaultGameSpeedLevel,
-		IsSinglePlayerGame:    true,  // Raczej do wyrzucenia
-		FogOfWarEnabled:       true,  // chyba oczywiste i nie mówię to o AC
-		BuildingsProvideSight: false, // fałsz = tylko jednostki widzą; prawda = jednostki oraz budynki widzą
+		IsSinglePlayerGame:    true, // Raczej do wyrzucenia
+		FogOfWarEnabled:       true, // chyba oczywiste i nie mówię to o AC
+		BuildingsProvideSight: true, // @todo:do wywalenia kiedyś tam, bo bez sensu jednak 01.01.2027
+		// fałsz = tylko jednostki widzą; prawda = jednostki oraz budynki widzą
 		CheatsEnabled:         false,
 		CheatSequenceProgress: 0,
 		BattleOutcome:         0,

@@ -285,6 +285,14 @@ type seenTile struct {
 	bldType       buildingType // Bardziej łatanie niż właściwe rozwiązanie, ale buildingNone = brak budynku
 	bldOwner      PlayerID     // właściciel budynku; colorNone dla palisad i mostów, dlatego buildingNone potrzebne
 	corpsesSprite uint16       // duszek zwłok z chwili ostatniego obserwowania; 0 = brak zwłok
+	corpsesOwner  PlayerID     // barwa poległej jednostki, żeby zapamiętane zwłoki nie zmieniały duszka
+}
+
+// sightSource struktura używana przy czarodziejskim widzeniu.
+type sightSource struct {
+	owner       PlayerID
+	position    point
+	createdTick uint32
 }
 
 type (
@@ -470,18 +478,19 @@ type battleState struct {
 	CampaignData     campaignData // Zawiera rzeczy związane wyprawą i obecną bitwą
 
 	// === PRZEDMIOTY I JEDNOSTKI NA MAPIE ===
-	Units                []*unit       // Żyjące jednostki
-	Buildings            []*building   // Działające budynki
-	NextUnitID           unitID        // Licznik do tworzenia nowych identyfikatorów dla jednostek
-	NextBuildingID       buildingID    // Licznik do tworzenia nowych identyfikatorów dla budynków
-	Board                *boardData    // Wszystko co związane z przechowywaniem współrzędnych na planszy
-	Projectiles          []*projectile // Pociski
-	HealingShrines       []point       // Wykaz współrzędnych miejsc leczenia
-	TransformationPoints []point       // Wykaz współrzędnych miejsc przemiany w niedźwiedzia
-	CorpsesList          []corpse      // Służy do wskazywania zwłok wg współrzędnych na potrzeby rysowania
-	BurningTilesList     []*tile       // Służy do wskazania kafelków, które zostały podpalone
-	FallingTreesList     []*tile       // Służy do wskazania kafelków z upadającymi drzewami
-	GhostsList           []*tile       // Służy do wskazywania jednostek z efektem ducha
+	Units                []*unit        // Żyjące jednostki
+	Buildings            []*building    // Działające budynki
+	NextUnitID           unitID         // Licznik do tworzenia nowych identyfikatorów dla jednostek
+	NextBuildingID       buildingID     // Licznik do tworzenia nowych identyfikatorów dla budynków
+	Board                *boardData     // Wszystko co związane z przechowywaniem współrzędnych na planszy
+	Projectiles          []*projectile  // Pociski
+	HealingShrines       []point        // Wykaz współrzędnych miejsc leczenia
+	TransformationPoints []point        // Wykaz współrzędnych miejsc przemiany w niedźwiedzia
+	CorpsesList          []corpse       // Służy do wskazywania zwłok wg współrzędnych na potrzeby rysowania
+	BurningTilesList     []*tile        // Służy do wskazania kafelków, które zostały podpalone
+	FallingTreesList     []*tile        // Służy do wskazania kafelków z upadającymi drzewami
+	GhostsList           []*tile        // Służy do wskazywania jednostek z efektem ducha
+	sightSource          []*sightSource // Służy do wskazania kafelków z czynnym czarem czarodziejskie widzenie
 	// === UI I INTERAKCJA ===
 	GameCamera              rl.Camera2D      // Kamera widoku gry
 	CurrentSelection        selectionState   // Bieżące zaznaczenie

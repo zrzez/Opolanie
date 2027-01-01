@@ -954,6 +954,8 @@ func drawBuildings(startX, startY, endX, endY uint8, bState *battleState, ps *pr
 }
 
 func drawCorpsesUnitsTrees(startX, startY, endX, endY uint8, bState *battleState, pState *programState) {
+	knowledge := &bState.HumanPlayerState.knowledge
+
 	for boardRow := startY; boardRow < endY; boardRow++ {
 		drawCorpses(boardRow, startX, endX, bState, pState)
 	}
@@ -966,7 +968,9 @@ func drawCorpsesUnitsTrees(startX, startY, endX, endY uint8, bState *battleState
 			currentTile := &bState.Board.tiles[x][boardRow]
 			xPos := float32(x) * float32(tileWidth)
 
-			if currentTile.hasAsh && currentTile.ashIntensity > 0.01 {
+			// Pożaru nie pamiętamy
+			if currentTile.hasAsh && currentTile.ashIntensity > 0.01 &&
+				knowledge.stateAt(point{X: x, Y: boardRow}) == visibilityVisible {
 				alphaFactor := currentTile.ashIntensity
 				tint := rl.Fade(rl.White, alphaFactor)
 
@@ -981,12 +985,13 @@ func drawCorpsesUnitsTrees(startX, startY, endX, endY uint8, bState *battleState
 			xPos := float32(x) * float32(tileWidth)
 
 			// Płonące kafelki
-			if currentTile.isBurning {
+			if currentTile.isBurning && knowledge.stateAt(point{X: x, Y: boardRow}) == visibilityVisible {
 				frame := (bState.FireAnimationFrame + uint16(x+boardRow)) % 4
 				drawSprite(pState.Assets, currentTile.burnOverlayID+frame, xPos, yPos, colorNone)
 
 			}
-			// Duchy
+
+			// Duchy i tak za chwilę odejdą więc mogą zostać
 			if currentTile.ghostEffect {
 				phase1 := float64(x)*31 + float64(boardRow)*17
 				phase2 := float64(x)*43 + float64(boardRow)*59
@@ -1000,8 +1005,16 @@ func drawCorpsesUnitsTrees(startX, startY, endX, endY uint8, bState *battleState
 }
 
 func drawUnits(boardRow, startX, endX uint8, bState *battleState, pState *programState) {
+	knowledge := &bState.HumanPlayerState.knowledge
+
 	for _, currentUnit := range bState.Units {
 		if currentUnit.Exists && currentUnit.Y == boardRow && currentUnit.X >= startX && currentUnit.X < endX {
+			// Wrogie jednostki rysujemy jedynie jeżeli są w zasiegu wzroku.
+			if currentUnit.Owner != bState.PlayerID &&
+				knowledge.stateAt(point{X: currentUnit.X, Y: currentUnit.Y}) != visibilityVisible {
+				continue
+			}
+
 			drawUnit(currentUnit, bState, pState)
 		}
 	}
@@ -1022,8 +1035,14 @@ func (c *corpse) spriteID() uint16 {
 }
 
 func drawCorpses(y, startX, endX uint8, bState *battleState, pState *programState) {
+	knowledge := &bState.HumanPlayerState.knowledge
+
 	for _, currentCorpse := range bState.CorpsesList {
 		if currentCorpse.Y == y && currentCorpse.X >= startX && currentCorpse.X < endX {
+			if knowledge.stateAt(point{X: currentCorpse.X, Y: currentCorpse.Y}) != visibilityVisible {
+				continue
+			}
+
 			posX := float32(currentCorpse.X) * float32(tileWidth)
 			posY := float32(currentCorpse.Y) * float32(tileHeight)
 
@@ -1035,14 +1054,40 @@ func drawCorpses(y, startX, endX uint8, bState *battleState, pState *programStat
 			}
 		}
 	}
+
+	// Pełne informacje o stanie mamy tylko dla zwłok w zasięgu wzroku.
+	// Dla zobaczonych kiedyś przechowujemy to co wtedy zastaliśmy
+	// Jeśli nie widzieliśmy nigdy to nie ma czego pokazywać.
+
+	for x := startX; x < endX; x++ {
+		remembered := knowledge.seen[x][y].corpsesSprite
+		if remembered == 0 {
+			continue
+		}
+
+		if knowledge.stateAt(point{X: x, Y: y}) != visibilityFog {
+			continue
+		}
+
+		drawSprite(pState.Assets, remembered, float32(x)*float32(tileWidth), float32(y)*float32(tileHeight),
+			knowledge.seen[x][y].corpsesOwner)
+	}
 }
 
 func drawTrees(boardRow, startX, endX uint8, bState *battleState, pState *programState) {
+	knowledge := &bState.HumanPlayerState.knowledge
+
 	for boardColumn := startX; boardColumn < endX; boardColumn++ {
 		currentTile := &bState.Board.tiles[boardColumn][boardRow]
 
 		// jeśli nie jest drzewem to pomijamy
 		if currentTile.treeState == noTree {
+			continue
+		}
+
+		// Upadku drzewa w mgle nie rysujemy: nie wiemy, bo nie patrzymy.
+		if currentTile.treeState != treeStraight &&
+			knowledge.stateAt(point{X: boardColumn, Y: boardRow}) != visibilityVisible {
 			continue
 		}
 
@@ -1085,7 +1130,8 @@ func drawStandingTree(boardColumn, boardRow uint8, t *tile, bState *battleState,
 		drawSprite(ps.Assets, crownID, drawX, crownY, colorNone)
 
 		// 3. Uruchomienie ognia
-		if t.isBurning {
+		if t.isBurning &&
+			bState.HumanPlayerState.knowledge.stateAt(point{X: boardColumn, Y: boardRow}) == visibilityVisible {
 			frame := (bState.FireAnimationFrame + uint16(boardColumn+boardRow)) % 4
 			drawSprite(ps.Assets, spriteFire00+frame, drawX+treeOffsetX, crownY, colorNone)
 		}
@@ -1189,7 +1235,37 @@ func drawWorldAndUnits(bState *battleState, pState *programState) {
 	// @reminder: wydaje mi się, że pociski powinny być pod nakładkami.
 	// inaczej będą przesłaniać pasek życia.
 	drawProjectiles(bState, pState)
+
+	drawFogOverlay(startX, startY, endX, endY, bState, pState)
 	drawSelectionBox(bState)
+}
+
+func drawFogOverlay(startX, startY, endX, endY uint8, bState *battleState, pState *programState) {
+	knowledge := &bState.HumanPlayerState.knowledge
+
+	for yAxis := startY; yAxis < endY; yAxis++ {
+		for xAxis := startX; xAxis < endX; xAxis++ {
+			var tint rl.Color
+			switch knowledge.stateAt(point{X: xAxis, Y: yAxis}) {
+			case visibilityUnexplored:
+				tint = rl.White
+			case visibilityFog:
+				tint = rl.Fade(rl.Black, 0.1)
+			case visibilityVisible:
+				continue
+			default:
+				panic("drawFogOverlay niemożliwy stan!")
+			}
+
+			drawX := float32(xAxis) * float32(tileWidth)
+			drawY := float32(yAxis) * float32(tileHeight)
+
+			drawSpriteEx(spriteShadow01, drawX, drawY, colorNone, tint, pState)
+			drawSpriteEx(spriteShadow02, drawX, drawY, colorNone, tint, pState)
+			drawSpriteEx(spriteShadow03, drawX, drawY, colorNone, tint, pState)
+			drawSpriteEx(spriteShadow04, drawX, drawY, colorNone, tint, pState)
+		}
+	}
 }
 
 func drawUnit(u *unit, bState *battleState, pState *programState) {

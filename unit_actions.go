@@ -1,9 +1,5 @@
 package main
 
-import (
-	"math"
-)
-
 // attack zadaje obrażenia celowi lub ustawia ruch w jego kierunku.
 func (u *unit) attack(bState *battleState) {
 	// 1. Bierzemy wskaźnik do celu
@@ -123,6 +119,7 @@ func (u *unit) castSpell(pathfindingBudget int, bState *battleState) {
 
 	switch u.CurrentSpell {
 	case spellMagicShield:
+		// @todo: muszę ogarnąć enterstate bo takie idle jest bez sensu
 		if u.castMagicShield() {
 			u.setIdleWithReason("czarodziejska tarcza rzucona")
 		} else {
@@ -130,11 +127,11 @@ func (u *unit) castSpell(pathfindingBudget int, bState *battleState) {
 		}
 
 	case spellMagicSight:
-		if u.castMagicSight(bState.Board) {
+		if u.castMagicSight(bState) {
 			u.setIdleWithReason("wizja rzucona")
-		} else {
-			u.Delay = u.MaxDelay
 		}
+		// @todo: ogarnij co zrobić jeżeli się nie udało rzucenie czaru
+		// bliźniaczy przypadek do castMagicShield
 
 	case spellMagicShower:
 		if u.canAttackTargetFromCurrentPosition(bState) {
@@ -268,30 +265,17 @@ func (u *unit) castMagicShower(bState *battleState) {
 	}
 }
 
-// @reminder: Metoda castMagicSight jest obecnie zapchajdziurą. Nie została nigdy sprawdzona.
-//             Nie było żadnych prób. Najprawdopodobniej zawiera błędy, ale będę
-//             dopiero nad tym pracować (patrz @todo). Zawarty w niej kod służy
-//             jedynie li uchwyceniu zamiaru oraz opisu, co czar ma docelowo robić.
-// @todo: ogarnij tę metodę.
-// @reminder: przechodzenie w idle powinno być inaczej załatwione.
-func (u *unit) castMagicSight(board *boardData) bool {
-	if u.Mana >= spellCostMagicSight {
-		u.Mana -= spellCostMagicSight
-
-		revealRadius := spellCostRangeMagicSight
-		for i := u.X - revealRadius; i <= u.X+revealRadius; i++ {
-			for j := u.Y - revealRadius; j <= u.Y+revealRadius; j++ {
-				if i <= boardMaxX && j <= boardMaxY {
-					// @todo: czemu 18?!
-					if math.Abs(float64(u.X-i))+math.Abs(float64(u.Y-j)) < 18 {
-						// board.tiles[i][j].visibility = visibilityVisible
-					}
-				}
-			}
-		}
+// castMagicSight to czar kapłana do odkrywania części planszy
+func (u *unit) castMagicSight(bState *battleState) bool {
+	if !u.tryToDecreaseMana(spellCostMagicSight) {
+		return false
 	}
 
-	// @reminder: nie ma sensu, ale ucisza błąd kompilacji
+	// Nie sprawdzamy, czy jest co odkrywać.
+	// Gracz ma prawo do popełniania błędów
+	bState.addSightSource(u.Owner, point{X: u.X, Y: u.Y})
+
+	// udało się więc wychodzimy
 	return true
 }
 

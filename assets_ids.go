@@ -307,6 +307,11 @@ const (
 	spriteMagicShield01 = 686
 	spriteMagicShield02 = 687
 	spriteMagicShield03 = 688
+
+	spriteShadow01 = 689
+	spriteShadow02 = 690
+	spriteShadow03 = 691
+	spriteShadow04 = 692
 )
 
 const (

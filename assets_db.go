@@ -164,11 +164,12 @@ func init() {
 	initManualCorpseSprites()
 	initBuildingSprites()
 	initProjectileSprites()
+	initFogSprites()
 }
 
 /*
-Kod poniżej wycina i przygotowuje do rysowania „duszki” (ang. sprite).
-Całość jest bardzo prosta:
+Kod poniżej wycina i przygotowuje do rysowania „duszki”.
+Całość jest bardzo prosta, ale niezmiernie wkurzająca. Zrobiłem „byle działało” i czeka aż kiedyś posprzątam:
 - mamy duży zbiór obrazków, zwany atlasem.
 - wycinamy z niego mały prostokąt („duszek”) z wyglądem tego co chcemy (np. studnia)
 
@@ -681,6 +682,28 @@ func initProjectileSprites() {
 	}
 
 	setGhost(spriteMissileGhostAttack, 288, 14) //nolint:mnd
+}
+
+func initFogSprites() {
+	setShadow := func(spriteID, cropX, cropY uint16, offX, offY int8) {
+		if spriteID < maxSpriteID {
+			spriteRegistry[spriteID] = spriteDef{
+				atlasID: atlasUnits2,
+				cropX:   cropX, cropY: cropY,
+				cropWidth: tileWidth, cropHeight: tileHeight,
+				offX: offX, offY: offY,
+				flipX: false,
+			}
+		}
+	}
+
+	halfW := int8(tileWidth / 2)  //nolint:mnd
+	halfH := int8(tileHeight / 2) //nolint:mnd
+
+	setShadow(spriteShadow01, 192, 168, -halfW, -halfH) //nolint:mnd
+	setShadow(spriteShadow02, 208, 168, halfW, -halfH)  //nolint:mnd
+	setShadow(spriteShadow03, 192, 182, -halfW, halfH)  //nolint:mnd
+	setShadow(spriteShadow04, 208, 182, halfW, halfH)   //nolint:mnd
 }
 
 // Mapowanie battleAtlasID → rawAssetDef {TopChunk, BotChunk, PaletteID}.

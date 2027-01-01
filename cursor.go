@@ -36,19 +36,29 @@ func determineCursorState(bState *battleState, mousePos rl.Vector2, viewW, total
 	}
 
 	tileUnderCursor := &bState.Board.tiles[tileX][tileY]
-	// @reminder: targetOwner = -1 to jakaś tam próba pokazania, że nie ma niczego,
+	tileAsPoint := point{X: tileX, Y: tileY}
+	humanKnowledge := bState.HumanPlayerState.knowledge
+	visible := humanKnowledge.stateAt(tileAsPoint) == visibilityVisible
+
+	// @reminder: targetOwner = -1 to jakaś tam próba pokazania, że nie ma niczego,
 	// ani jednostki ani budynku. Po czasie uważam, że nie jest to czytelne, ale niech będzie.
-	// Może kiedyś wymyślę coś lepszego. Nie można mylić tego z colorNone, bo takie występują
+	// Może kiedyś wymyślę coś lepszego. Nie można mylić tego z colorNone, bo takie występują
 	// normalnie na planszy np. jednostki do odbicia lub chyba palisady i mosty.
 	targetOwner := -1
 
 	var targetedBuilding *building // Potrzebujemy wiedzieć, czy to budynek
 
-	if tileUnderCursor.unit.isAlive() {
+	// Własne jednostki i budynki zawsze widzimy, obce jednostki tylko jeżeli są w zasięgu wzroku.
+	// Wrogi budynek dodatkowo z pamięci, bo w sumie nieruchomość nigdzie sobie nie pójdzie.
+	rememberedType, rememberedOwner := humanKnowledge.knownBuildingAt(tileAsPoint)
+
+	if tileUnderCursor.unit.isAlive() && (tileUnderCursor.unit.Owner == bState.PlayerID || visible) {
 		targetOwner = int(tileUnderCursor.unit.Owner)
-	} else if tileUnderCursor.building.isAlive() {
+	} else if tileUnderCursor.building.isAlive() && (tileUnderCursor.building.Owner == bState.PlayerID || visible) {
 		targetOwner = int(tileUnderCursor.building.Owner)
 		targetedBuilding = tileUnderCursor.building
+	} else if rememberedType != buildingNone && rememberedOwner != bState.PlayerID {
+		targetOwner = int(rememberedOwner)
 	}
 
 	hasCommandableUnits := bState.CurrentSelection.selection.Kind == targetUnit && bState.CurrentSelection.ownerID == bState.PlayerID
@@ -134,6 +144,14 @@ func commandCursor(bState *battleState, tileUnderCursor *tile, targetOwner int, 
 	case anyWork:
 		return spriteBtnRepair
 	case anyMove:
+		return spriteCursorCrossWhite
+	}
+
+	// Tutaj musimy ukryć prawdę przed graczami i ograniczamy zwrotkę według stanu ich wiedzy.
+	switch bState.HumanPlayerState.knowledge.stateAt(point{X: tileUnderCursor.x, Y: tileUnderCursor.y}) {
+	case visibilityUnexplored:
+		return spriteCursorStop
+	case visibilityFog:
 		return spriteCursorCrossWhite
 	}
 

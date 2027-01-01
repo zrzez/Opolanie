@@ -299,7 +299,7 @@ func (u *unit) calculateApproachTile(targetRef targetReference, bState *battleSt
 			return point{X: u.X, Y: u.Y}, nil
 		}
 
-		approachTile, err := u.findApproachTileForSpell(targetRef.Position, bState.Board)
+		approachTile, err := u.findApproachTileForSpell(targetRef.Position, bState)
 		if err != nil {
 			return point{}, err
 		}
@@ -311,16 +311,16 @@ func (u *unit) calculateApproachTile(targetRef targetReference, bState *battleSt
 	return u.findApproachTileForTarget(targetRef, bState)
 }
 
-func (u *unit) findApproachTileForSpell(targetPosition point, board *boardData) (point, error) {
+func (u *unit) findApproachTileForSpell(targetPosition point, bState *battleState) (point, error) {
 	switch u.CurrentSpell {
 	case spellMagicShower:
 
-		validCoords, ok := findTileForAttacking(u, nil, nil, &targetPosition, board)
+		validCoords, ok := findTileForAttacking(u, nil, nil, &targetPosition, bState.Board)
 		if !ok {
 			return point{}, fmt.Errorf("nie ma podejścia do celu")
 		}
 
-		return findBestReachableTile(u, validCoords, board)
+		return findBestReachableTile(u, validCoords, bState)
 
 	// ↓↓↓↓↓ Poniższe przypadki nie muszą korzystać z A*
 	case spellMagicShield, spellMagicSight:
@@ -369,7 +369,7 @@ func (u *unit) findApproachTileForTarget(targetRef targetReference, bState *batt
 		return point{}, fmt.Errorf("nie ma podejścia do celu: %t", ok)
 	}
 
-	return findBestReachableTile(u, validCoords, bState.Board)
+	return findBestReachableTile(u, validCoords, bState)
 }
 
 // Sprawdza, czy jednostka może zaatakować wybrany cel.
@@ -586,7 +586,8 @@ func (u *unit) handleTargetSearchForHumanPlayer(bState *battleState) {
 }
 
 // @reminder: szukanie celu dla gracza i SI różnią się szczegółami, np. jednostka gracza nie napadają
-//    samoistnie na wrogie budynki.
+//    samoistnie na wrogie budynki
+// @reminder: @todo: Muszę później dodać ograniczenia co do znajomości planszy przez SI. bState cośtam NOŁLEDŻ
 func (u *unit) handleTargetSearchForAI(bState *battleState) {
 	isPalisadeBreaker := u.Type.canDamagePalisades()
 
@@ -621,8 +622,6 @@ func (u *unit) handleTargetSearchForAI(bState *battleState) {
 	}
 }
 
-// @todo: nie pamiętam po co to, chyba tylko do odsiania obiektów, których jednostka
-//   „nie widzi”. Tutaj trzeba będzie dać poprawkę na to, czy gracz odsłonił kafelek.
 func (u *unit) executeActionByDistance(distance uint8) {
 	if distance > u.SightRange {
 		u.setIdleWithReason("cel poza zasięgiem widzenia")
@@ -645,6 +644,16 @@ func (u *unit) executeActionBasedOnDistance(bState *battleState) {
 		u.setIdleWithReason("cel przestał istnieć lub jest nieosiągalny")
 
 		return
+	}
+
+	// @reminder: @todo: tutaj trzeba dodać podobną obsługę dla SI
+	if u.Owner == bState.HumanPlayerState.PlayerID {
+		if targetCoords, ok := u.getRangedTargetCoords(target); ok &&
+			bState.HumanPlayerState.knowledge.stateAt(*targetCoords) != visibilityVisible {
+			u.setIdleWithReason("cel poza zasięgiem widzenia gracza")
+
+			return
+		}
 	}
 
 	distance := u.calculateDistanceToTarget(target)
@@ -706,7 +715,8 @@ func (u *unit) fleeBurningTile(bState *battleState) {
 		return
 	}
 
-	target, err := findBestReachableTile(u, safeTiles, bState.Board)
+	target, err := findBestReachableTile(u, safeTiles, bState)
+
 	if err != nil {
 		return
 	}

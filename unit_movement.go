@@ -70,10 +70,10 @@ func (u *unit) ensureValidPath(pathfindingBudget int, bState *battleState) bool 
 		return false
 	}
 
-	return u.calculateNewPath(bState.Board)
+	return u.calculateNewPath(bState)
 }
 
-func (u *unit) calculateNewPath(board *boardData) bool {
+func (u *unit) calculateNewPath(bState *battleState) bool {
 	// 1. Jeśli jednostka nie ma u.Path to tworzymy
 	// @reminder: 100 to liczba, która wydaje mi się wystarczająca po kilku próbach.
 	//   Nie stoi za tym nic więcej niż kilka prób.
@@ -81,7 +81,7 @@ func (u *unit) calculateNewPath(board *boardData) bool {
 		fmt.Printf("calculateNewPath powiększa pojemność u.Path, bo 100 to zbyt mało. Potrzebowałem %v\n", cap(u.Path))
 		u.Path = make([]point, 0, 100)
 	}
-	newPath := findPath(board, u, u.X, u.Y, u.Approach.X, u.Approach.Y, u.Path)
+	newPath := findPath(bState, u, u.X, u.Y, u.Approach.X, u.Approach.Y, u.Path)
 
 	if newPath == nil {
 		u.handlePathfindingFailure()

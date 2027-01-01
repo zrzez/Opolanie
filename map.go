@@ -45,13 +45,23 @@ func updateMapTerrainCache(bState *battleState, pState *programState) {
 		return
 	}
 
+	knowledge := &bState.HumanPlayerState.knowledge
+
 	rl.BeginTextureMode(mapTerrain)
 	rl.ClearBackground(rl.Black)
 
 	for x := range boardMaxX {
 		for y := range boardMaxY {
-			tileID := bState.Board.tiles[x][y].textureID
-			color := getMapColor(tileID)
+			var color rl.Color
+			switch knowledge.stateAt(point{X: x, Y: y}) {
+			case visibilityUnexplored:
+				continue // czerń już leży pod spodem, nie ma czego rysować
+			case visibilityFog:
+				// Kreślimy z pamięci
+				color = rl.Fade(getMapColor(knowledge.seen[x][y].textureID), 0.5)
+			default: // visibilityVisible tutaj widzimy „prawdziwie” więc bezpośredni z planszy
+				color = getMapColor(bState.Board.tiles[x][y].textureID)
+			}
 
 			w := mapXGrid[x+1] - mapXGrid[x]
 			h := mapYGrid[y+1] - mapYGrid[y]
@@ -71,11 +81,13 @@ func drawMinimapUnits(mapX, mapY, mapWidth, mapHeight, actualGameViewWidth float
 	pxStart := int(math.Round(float64(mapX)))
 	pyStart := int(math.Round(float64(mapY)))
 
+	knowledge := &bState.HumanPlayerState.knowledge
+
 	// 1. Inicjalizacja siatki (wykona się tylko raz)
 	initMapGrid(mapWidth, mapHeight)
 
 	// 2. Odświeżenie cache'u terenu
-	if mapTerrainInit || bState.LogicTickCounter%60 == 0 || !mapTerrainReady {
+	if mapTerrainInit || bState.LogicTickCounter%10 == 0 || !mapTerrainReady {
 		updateMapTerrainCache(bState, pState)
 		mapTerrainInit = false
 	}
@@ -107,10 +119,27 @@ func drawMinimapUnits(mapX, mapY, mapWidth, mapHeight, actualGameViewWidth float
 		}
 
 		for _, currentTile := range bld.OccupiedTiles {
+			tileColor := bldColor
+
+			// Własne budynki widać zawsze; obce tylko widziane albo zapamiętane.
+			if bld.Owner != bState.PlayerID {
+				tileAsPoint := point{X: currentTile.X, Y: currentTile.Y}
+				switch knowledge.stateAt(tileAsPoint) {
+				case visibilityUnexplored:
+					continue
+				case visibilityFog:
+					if bldType, _ := knowledge.knownBuildingAt(tileAsPoint); bldType == buildingNone {
+						continue
+					}
+					tileColor = rl.Fade(bldColor, 0.5)
+				default: // visibilityVisible — prawda
+				}
+			}
+
 			w := mapXGrid[currentTile.X+1] - mapXGrid[currentTile.X]
 			h := mapYGrid[currentTile.Y+1] - mapYGrid[currentTile.Y]
 
-			rl.DrawRectangle(int32(pxStart+mapXGrid[currentTile.X]), int32(pyStart+mapYGrid[currentTile.Y]), int32(w), int32(h), bldColor)
+			rl.DrawRectangle(int32(pxStart+mapXGrid[currentTile.X]), int32(pyStart+mapYGrid[currentTile.Y]), int32(w), int32(h), tileColor)
 		}
 	}
 
@@ -119,6 +148,13 @@ func drawMinimapUnits(mapX, mapY, mapWidth, mapHeight, actualGameViewWidth float
 		if !currentUnit.Exists {
 			continue
 		}
+
+		// Własne zawsze; obce tylko na kafelku widzianym
+		if currentUnit.Owner != bState.PlayerID &&
+			knowledge.stateAt(point{X: currentUnit.X, Y: currentUnit.Y}) != visibilityVisible {
+			continue
+		}
+
 		var unitColor rl.Color
 		if currentUnit.Owner == bState.PlayerID {
 			unitColor = rl.White

@@ -154,7 +154,10 @@ func updateGame(bState *battleState) {
 	// @todo: do zrobienia, nie sprawdzałem jeszcze czy w ogóle działają
 	handleLevelEvents(bState)
 
-	// 12.ODkrywanie mapy oraz mgłą wojny
+	// @reminder: numeracja się rozjechała, ale działa!
+	bState.updateSightSources()
+
+	// 12.Odkrywanie planszy oraz mgła wojny
 	bState.updateKnowledge()
 
 	// 13. Wiadomość

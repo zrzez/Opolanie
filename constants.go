@@ -146,9 +146,10 @@ const (
 	spellCostMagicSight  uint16 = 25
 	spellCostTeleport    uint16 = 10
 	// Zasięg ?
-	spellCostRangeMagicSight uint8  = 14
-	spellCostMagicShower     uint16 = 5
-	spellBufferMagicShower   uint16 = 1 // powinno być 80
+	spellCostMagicShower   uint16 = 5
+	spellBufferMagicShower uint16 = 80
+	spellMagicSightRange   uint8  = 12
+	spellMagicSightTime    uint32 = 150
 )
 
 const (
@@ -515,37 +516,37 @@ var buildingDefs = map[buildingType]buildingStats{
 	{
 		Name:  "Budynek Główny",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: buildingMainCost, MaxHP: buildingMainMaxHP, MaxFood: buildingZeroMaxFood,
-		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 7, IsPalisade: false,
 	},
 	//nolint:mnd
 	buildingBarn: {
 		Name:  "Obora",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: 0, MaxHP: buildingBarnMaxHP, MaxFood: buildingBarnMaxFood,
-		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 4, IsPalisade: false,
 	},
 	//nolint:mnd
 	buildingBarracks: {
 		Name:  "Chata mieszkalna",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: 0, MaxHP: buildingBarracksMaxHP, MaxFood: buildingBarracksMaxFood,
-		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 4, IsPalisade: false,
 	},
 	//nolint:mnd
 	buildingTemple: {
 		Name:  "Dwór mocy",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: 0, MaxHP: buildingTempleMaxHP, MaxFood: buildingTempleMaxFood,
-		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 4, IsPalisade: false,
 	},
 	//nolint:mnd
 	buildingBarracks2: {
 		Name:  "Chata wojów",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: 0, MaxHP: buildingBarracks2MaxHP, MaxFood: buildingBarracks2MaxFood,
-		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 4, IsPalisade: false,
 	}, // @todo ILE TO KOSZTOWAŁO?!
 	//nolint:mnd
 	buildingAcademy: {
 		Name:  "Dwór rycerza",
 		Width: regularBuildingSize, Height: regularBuildingSize, Cost: 0, MaxHP: buildingAcademyMaxHP, MaxFood: buildingAcademyMaxFood,
-		BaseTextureID: spriteConstructionStart, SightRange: 2, IsPalisade: false,
+		BaseTextureID: spriteConstructionStart, SightRange: 4, IsPalisade: false,
 	},
 	//nolint:mnd
 	buildingPalisade: {

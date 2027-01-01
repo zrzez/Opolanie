@@ -330,6 +330,7 @@ func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY 
 	if !iState.IsRightMouseButtonPressed {
 		return false
 	}
+
 	if bState.MouseState > mouseStateNormal {
 		bState.MouseState = mouseStateNormal
 		bState.PendingCommand = nil
@@ -338,24 +339,52 @@ func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY 
 		bState.CurrentMessage.duration = 30
 		return true
 	}
+
 	selectedUnits := bState.getSelectedUnits()
+
 	if len(selectedUnits) == 0 {
 		return false
 	}
-	targetedTile := &bState.Board.tiles[tileX][tileY]
 
-	target := targetedTile.combatTarget()
-	targetRef := targetReference{Position: point{X: tileX, Y: tileY}, Kind: targetTile}
+	targetedTile := &bState.Board.tiles[tileX][tileY]
+	tileAsPoint := point{X: tileX, Y: tileY}
+	humanK := bState.HumanPlayerState.knowledge
+	visible := humanK.stateAt(tileAsPoint) == visibilityVisible
+
+	liveUnit := targetedTile.unit
+	liveBuilding := targetedTile.building
+	rememberedType, rememberedOwner := humanK.knownBuildingAt(tileAsPoint)
+	rememberedEnemyBuilding := rememberedType != buildingNone && rememberedOwner != bState.PlayerID
+
+	targetRef := targetReference{Position: tileAsPoint, Kind: targetTile}
+	rememberedBuildingGone := false
+
 	switch {
-	case target.unit != nil:
-		targetRef.Kind, targetRef.ID = targetUnit, uint(target.unit.ID)
-	case target.building != nil:
-		targetRef.Kind, targetRef.ID = targetBuilding, uint(target.building.ID)
+	case liveUnit.isAlive() && (liveUnit.Owner == bState.PlayerID || visible):
+		targetRef.Kind, targetRef.ID = targetUnit, uint(liveUnit.ID)
+
+	case liveBuilding.isAlive() && (liveBuilding.Owner == bState.PlayerID || visible):
+		targetRef.Kind, targetRef.ID = targetBuilding, uint(liveBuilding.ID)
+
+	case rememberedEnemyBuilding && liveBuilding.isAlive():
+		targetRef.Kind, targetRef.ID = targetBuilding, uint(liveBuilding.ID)
+
+	case rememberedEnemyBuilding:
+		// Zburzony, zanim doszliśmy: łagodna porażka, ruch w to miejsce zamiast ataku widma.
+		rememberedBuildingGone = true
+		// bState.CurrentMessage.text = "Cel zniknął"
+		// bState.CurrentMessage.duration = 60
 	}
 
 	anyCommandValid := false
+
 	for _, u := range selectedUnits {
 		cmdType, isCommandValid := resolveUnitRightClickCommand(u, targetedTile, bState, iState)
+		if rememberedBuildingGone {
+			cmdType = cmdUMove
+			isCommandValid = true // ruch na oślep, nie zdradzamy przechodniości odrzuceniem
+		}
+
 		if !isCommandValid {
 			continue
 		}
@@ -371,18 +400,80 @@ func handleBoardRightClick(iState inputState, bState *battleState, tileX, tileY 
 
 	if !anyCommandValid {
 		switch {
-		case targetedTile.isStandingTree():
+		case humanK.stateAt(tileAsPoint) == visibilityUnexplored:
+			bState.CurrentMessage.text = "Nieznany teren!"
+			bState.CurrentMessage.duration = 60
+		case visible && targetedTile.isStandingTree():
 			bState.CurrentMessage.text = "Zaznaczone jednostki nie mogą atakować drzew!"
 			bState.CurrentMessage.duration = 60
-		case !targetedTile.isWalkable && target.unit == nil && target.building == nil:
+		case visible && !targetedTile.isWalkable && !liveUnit.isAlive() && !liveBuilding.isAlive():
 			bState.CurrentMessage.text = "Nieprzechodnie!"
 			bState.CurrentMessage.duration = 60
 		}
 	}
+
 	return true
 }
 
 func resolveUnitRightClickCommand(u *unit, targetTile *tile, bState *battleState, iState inputState,
+) (cmdType commandType, isCommandValid bool) {
+
+	visibility := bState.HumanPlayerState.knowledge.stateAt(point{X: targetTile.x, Y: targetTile.y})
+
+	if visibility == visibilityVisible {
+		return resolveRightClickOnSeenTile(u, targetTile, bState, iState)
+	}
+
+	return resolveRightClickOnUnseenTile(u, targetTile, bState, iState)
+}
+
+func resolveRightClickOnUnseenTile(u *unit, targetTile *tile, bState *battleState, iState inputState,
+) (cmdType commandType, isCommandValid bool) {
+
+	tileAsPoint := point{X: targetTile.x, Y: targetTile.y}
+	humanK := bState.HumanPlayerState.knowledge
+
+	// Własna jednostka ??
+	if targetTile.unit.isAlive() && targetTile.unit.Owner == bState.PlayerID {
+		return cmdUIdle, false
+	}
+
+	// Własny budynek zawsze znany
+	if targetTile.building.isAlive() && targetTile.building.Owner == bState.PlayerID {
+		switch {
+		case iState.IsCtrlKeyDown || u.Type != unitAxeman:
+			return cmdUIdle, false
+		case targetTile.building.IsUnderConstruction:
+			return cmdUBuild, true
+		case targetTile.building.HP < targetTile.building.MaxHP:
+			return cmdURepair, true
+		}
+		return cmdUIdle, false
+	}
+
+	// Nieznany kafelki: odrzucamy rozkazy celowane
+	if humanK.stateAt(tileAsPoint) == visibilityUnexplored {
+		return cmdUIdle, false
+	}
+
+	bldType, bldOwner := humanK.knownBuildingAt(tileAsPoint)
+	if bldType == buildingNone || bldOwner == bState.PlayerID {
+		// Ruch w mgłę na ślepo: teren zapamiętany, o przeszkodzie rozstrzyga odnajdywacz drogi
+		return cmdUMove, true
+	}
+
+	// Reguły canAttackBuilding po rodzaju z pamięci
+	canAttack := u.Type != unitMage && !u.Type.isHarmless() &&
+		bldType != buildingBridge &&
+		(bldType != buildingPalisade || u.Type.canDamagePalisades())
+	if canAttack {
+		return cmdUAttack, true
+	}
+
+	return cmdUIdle, false
+}
+
+func resolveRightClickOnSeenTile(u *unit, targetTile *tile, bState *battleState, iState inputState,
 ) (cmdType commandType, isCommandValid bool) {
 
 	target := targetTile.combatTarget()
@@ -410,26 +501,16 @@ func resolveUnitRightClickCommand(u *unit, targetTile *tile, bState *battleState
 		}
 		return cmdUIdle, false
 
-	// 3. Atak.
-	case hasObject && (targetOwner != bState.PlayerID || iState.IsCtrlKeyDown):
+	// 3. Atak: obcy obiekt, swój bratobójczo albo drzewo. Stojące drzewo jest nieprzechodnie,
+	//    więc nigdy nie dzieli kafelka z obiektem
+	case (hasObject && (targetOwner != bState.PlayerID || iState.IsCtrlKeyDown)) || targetTile.isStandingTree():
 		if u.canAttack(&target) {
 			return cmdUAttack, true
 		}
 		return cmdUIdle, false
 
-	// 4. Drzewo.
-	case targetTile.isStandingTree():
-		if u.canDamageTree(targetTile) {
-			return cmdUAttack, true
-		}
-		return cmdUIdle, false
-
-	// 5. Obiekt, którego ta jednostka nie może ruszyć.
-	case hasObject:
-		return cmdUIdle, false
-
-	// 6. Puste pole nieprzechodnie.
-	case !targetTile.isWalkable:
+	// 4. Obiekt, którego ta jednostka nie może ruszyć albo puste pole nieprzechodnie.
+	case hasObject || !targetTile.isWalkable:
 		return cmdUIdle, false
 	}
 
@@ -443,6 +524,33 @@ func handleMouseStatePlacingConstruction(tileX, tileY uint8, bState *battleState
 
 	if cmd == nil {
 		return
+	}
+
+	// Budowa wymaga bieżącej wiedzy o planszy: podwaliny muszą być w pełni widoczne.
+	stats := buildingDefs[buildingType(cmd.CreateType)]
+	humanK := bState.HumanPlayerState.knowledge
+	for diffY := range stats.Height {
+		for diffX := range stats.Width {
+			centerX, centerY := tileX+diffX, tileY+diffY
+
+			if centerX >= boardMaxX || centerY >= boardMaxY {
+				continue // poza planszą będzie rozsądzane przez sprawdzenie w innym miejscu
+			}
+
+			switch humanK.stateAt(point{X: centerX, Y: centerY}) {
+			case visibilityUnexplored:
+				bState.CurrentMessage.text = "Nieznany teren!"
+				bState.CurrentMessage.duration = 60
+
+				return
+
+			case visibilityFog:
+				bState.CurrentMessage.text = "Miejsce musi być widoczne!"
+				bState.CurrentMessage.duration = 60
+
+				return
+			}
+		}
 	}
 
 	// Uzupełniamy rozkaz danymi z planszy wskazanymi przez kursor
@@ -459,6 +567,12 @@ func handleMouseStateWorking(tileX, tileY uint8, bState *battleState, iState inp
 	}
 
 	targetedBuilding := bState.Board.tiles[tileX][tileY].building
+	// W ciemno nie zdradzamy obcego budynku: praca na własnym albo widzianym.
+	if targetedBuilding != nil && targetedBuilding.Owner != bState.PlayerID &&
+		bState.HumanPlayerState.knowledge.stateAt(point{X: tileX, Y: tileY}) != visibilityVisible {
+		targetedBuilding = nil
+	}
+
 	if targetedBuilding == nil {
 		bState.CurrentMessage.text = "Wskaż budynek! "
 		bState.CurrentMessage.duration = 30
@@ -483,20 +597,24 @@ func handleMouseStateWorking(tileX, tileY uint8, bState *battleState, iState inp
 		ID:       uint(targetedBuilding.ID),
 		Position: point{X: tileX, Y: tileY},
 	}
+
 	cmd.FriendlyFire = iState.IsCtrlKeyDown
 
 	// Budowa i naprawa dotyczy wyłącznie drwali. Wysyłamy tylko do nich,
 	// Inaczej inne jednostki zgłąszałyby nieprawdziwe trudności.
 	anyRecipient := false
+
 	for _, u := range bState.getSelectedUnits() {
 		if u.Type != unitAxeman {
 			continue
 		}
+
 		anyRecipient = true
 		unitCmd := *cmd
 		unitCmd.ExecutorID = objectID(u.ID)
 		bState.HumanPlayerState.setCommand(&unitCmd, bState)
 	}
+
 	if !anyRecipient {
 		bState.CurrentMessage.text = "Ten rodzaj jednostki nie może naprawiać!"
 		bState.CurrentMessage.duration = 60
@@ -508,6 +626,7 @@ func handleMouseStateWorking(tileX, tileY uint8, bState *battleState, iState inp
 
 func handleMouseStateCasting(tileX, tileY uint8, bState *battleState) {
 	cmd := bState.PendingCommand
+
 	if cmd == nil {
 		return
 	}
@@ -678,135 +797,141 @@ func clearSelection(bState *battleState) {
 	}
 }
 
+// selectObjectByClick jest gorsze niż placki ziemniaczane
 func selectObjectByClick(tileX, tileY uint8, bState *battleState, iState inputState) {
 	currentTile := &bState.Board.tiles[tileX][tileY]
+	tileAsPoint := point{X: tileX, Y: tileY}
+	human := bState.HumanPlayerState
+	visible := human.knowledge.stateAt(tileAsPoint) == visibilityVisible
+
 	currentUnit := currentTile.unit
-	bld := currentTile.building
+	currentBld := currentTile.building
 
-	if currentUnit == nil && bld == nil {
-		found := false
-		originalTileX, originalTileY := tileX, tileY
+	if currentUnit != nil && currentUnit.Owner != bState.PlayerID && !visible {
+		currentUnit = nil
+	}
 
-		for j := originalTileY - 1; j <= originalTileY+1; j++ {
-			for i := originalTileX - 1; i <= originalTileX+1; i++ {
-				if i < boardMaxX && j < boardMaxY {
-					nt := &bState.Board.tiles[i][j]
-					if nt.unit != nil || nt.building != nil {
-						currentUnit = nt.unit
-						bld = nt.building
-						found = true
+	if currentBld != nil && !visible && currentBld.Owner != bState.PlayerID {
+		if bldType, _ := human.knowledge.knownBuildingAt(tileAsPoint); bldType == buildingNone {
+			currentBld = nil
+		}
+	}
 
-						break
-					}
+	switch {
+	case currentUnit.isAlive():
+		selectUnitByClick(currentUnit, bState, iState)
+	case currentBld.isAlive():
+		selectBuildingByClick(currentBld, bState, iState)
+	default:
+		clearSelection(bState)
+		bState.MouseState = mouseStateNormal
+	}
+}
+
+// selectUnitByClick zaznacza jednostkę: obcą wyłącznie jako pojedynczy cel podglądu,
+// własną jako nowe zaznaczenie lub przyłączenie do zaznaczenia jeżeli SHIFT wciśnięty
+func selectUnitByClick(currentUnit *unit, bState *battleState, iState inputState) {
+	if currentUnit.Owner != bState.PlayerID {
+		clearSelection(bState)
+
+		bState.CurrentSelection = selectionState{
+			ownerID: currentUnit.Owner,
+			selection: targetReference{
+				Kind: targetUnit,
+				ID:   uint(currentUnit.ID),
+			},
+		}
+
+		bState.CurrentMessage.text = fmt.Sprintf("Wroga jednostka: %v", currentUnit.Type)
+		bState.CurrentMessage.duration = 20
+		bState.MouseState = mouseStateNormal
+
+		return
+	}
+
+	if iState.IsShiftKeyDown {
+		toggleUnitSelection(currentUnit, bState)
+	} else {
+		clearSelection(bState)
+		currentUnit.IsSelected = true
+
+		bState.CurrentSelection = selectionState{
+			ownerID:   currentUnit.Owner,
+			selection: targetReference{Kind: targetUnit, ID: uint(currentUnit.ID)},
+		}
+	}
+
+	if currentUnit.IsSelected {
+		switch currentUnit.Type {
+		case unitCow:
+			bState.CurrentMessage.text = "Muuu ?"
+		case unitAxeman:
+			bState.CurrentMessage.text = "Tak ?"
+		default:
+			bState.CurrentMessage.text = "Rozkaz?"
+		}
+		bState.CurrentMessage.duration = 20
+	}
+	bState.MouseState = mouseStateNormal
+}
+
+// @reminder: to chyba nie działa
+func toggleUnitSelection(currentUnit *unit, bState *battleState) {
+	currentUnit.IsSelected = !currentUnit.IsSelected
+
+	if !currentUnit.IsSelected && bState.CurrentSelection.selection.ID == uint(currentUnit.ID) &&
+		bState.CurrentSelection.selection.Kind == targetUnit {
+
+		foundNewPrimary := false
+
+		for _, u := range bState.Units {
+			if u.Exists && u.IsSelected && u.Owner == bState.PlayerID {
+				bState.CurrentSelection = selectionState{
+					ownerID:   u.Owner,
+					selection: targetReference{Kind: targetUnit, ID: uint(u.ID)},
 				}
-			}
 
-			if found {
+				foundNewPrimary = true
+
 				break
 			}
 		}
 
-		if !found {
-			clearSelection(bState)
-			bState.MouseState = mouseStateNormal
-
-			return
+		if !foundNewPrimary {
+			bState.CurrentSelection = selectionState{}
 		}
-	}
-
-	if currentUnit.isAlive() {
-		if currentUnit.Owner != bState.PlayerID {
-			clearSelection(bState)
-
-			bState.CurrentSelection = selectionState{
-				ownerID: currentUnit.Owner,
-				selection: targetReference{
-					Kind: targetUnit,
-					ID:   uint(currentUnit.ID),
-				},
-			}
-
-			bState.CurrentMessage.text = fmt.Sprintf("Wroga jednostka: %v", currentUnit.Type)
-			bState.CurrentMessage.duration = 20
-			bState.MouseState = mouseStateNormal
-
-			return
-		}
-
-		if iState.IsShiftKeyDown {
-			currentUnit.IsSelected = !currentUnit.IsSelected
-			if !currentUnit.IsSelected && bState.CurrentSelection.selection.ID == uint(currentUnit.ID) &&
-				bState.CurrentSelection.selection.Kind == targetUnit {
-
-				foundNewPrimary := false
-
-				for _, u := range bState.Units {
-					if u.Exists && u.IsSelected && u.Owner == bState.PlayerID {
-						bState.CurrentSelection = selectionState{
-							ownerID:   u.Owner,
-							selection: targetReference{Kind: targetUnit, ID: uint(u.ID)},
-						}
-
-						foundNewPrimary = true
-
-						break
-					}
-				}
-
-				if !foundNewPrimary {
-					bState.CurrentSelection = selectionState{}
-				}
-			} else if currentUnit.IsSelected && bState.CurrentSelection.selection.Kind == targetNone {
-				bState.CurrentSelection = selectionState{
-					ownerID:   currentUnit.Owner,
-					selection: targetReference{Kind: targetUnit, ID: uint(currentUnit.ID)},
-				}
-			}
-
-		} else {
-			clearSelection(bState)
-			currentUnit.IsSelected = true
-
-			bState.CurrentSelection = selectionState{
-				ownerID:   currentUnit.Owner,
-				selection: targetReference{Kind: targetUnit, ID: uint(currentUnit.ID)},
-			}
-		}
-
-		if currentUnit.IsSelected && currentUnit.Owner == bState.PlayerID {
-			switch currentUnit.Type {
-			case unitCow:
-				bState.CurrentMessage.text = "Muuu ?"
-			case unitAxeman:
-				bState.CurrentMessage.text = "Tak ?"
-			default:
-				bState.CurrentMessage.text = "Rozkaz?"
-			}
-			bState.CurrentMessage.duration = 20
-		}
-		bState.MouseState = mouseStateNormal
-
-	} else if bld != nil && bld.Exists {
-		if !iState.IsShiftKeyDown {
-			clearSelection(bState)
-		}
-
+	} else if currentUnit.IsSelected && bState.CurrentSelection.selection.Kind == targetNone {
 		bState.CurrentSelection = selectionState{
-			ownerID:   bld.Owner,
-			selection: targetReference{Kind: targetBuilding, ID: uint(bld.ID)},
+			ownerID:   currentUnit.Owner,
+			selection: targetReference{Kind: targetUnit, ID: uint(currentUnit.ID)},
 		}
-		bState.MouseState = mouseStateNormal
-
-		if bld.Owner == bState.PlayerID {
-			bState.CurrentMessage.text = fmt.Sprintf("Moja budowla: %v", bld.Type)
-		} else {
-			bState.CurrentMessage.text = fmt.Sprintf("Wroga budowla: %v", bld.Type)
-		}
-		bState.CurrentMessage.duration = 20
-	} else {
-		clearSelection(bState)
-		bState.MouseState = mouseStateNormal
 	}
+}
+
+// selectBuildingByClick zaznacza budynek jako cel podglądu. Shift nie czyści bieżącego zaznaczenia.
+func selectBuildingByClick(bld *building, bState *battleState, iState inputState) {
+	if !iState.IsShiftKeyDown {
+		clearSelection(bState)
+	}
+
+	bState.CurrentSelection = selectionState{
+		ownerID:   bld.Owner,
+		selection: targetReference{Kind: targetBuilding, ID: uint(bld.ID)},
+	}
+	bState.MouseState = mouseStateNormal
+
+	// wczesny etap budowy jest pomijany
+	// @reminder: po co mi w ogóle wypisywanie rodzaju budynku?!
+	bldLabel := fmt.Sprintf("%v", bld.Type)
+	if bld.IsUnderConstruction && bld.ConstructionPhase < constructionMid {
+		bldLabel = "plac budowy"
+	}
+	if bld.Owner == bState.PlayerID {
+		bState.CurrentMessage.text = "Moja budowla: " + bldLabel
+	} else {
+		bState.CurrentMessage.text = "Wroga budowla: " + bldLabel
+	}
+	bState.CurrentMessage.duration = 20
 }
 
 func performBoxSelection(startPosition, endPosistion rl.Vector2, bState *battleState, iState inputState) {

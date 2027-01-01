@@ -163,7 +163,7 @@ func fillUnitActions(bState *battleState, unitID unitID) {
 			IsActive: true, // @todo: czy powinien być widoczny również, gdy nie ma many?
 			Label:    "Dalekie widzenie",
 			IconID:   spriteBtnSpellVision,
-			State:    mouseStateCasting,
+			State:    mouseStateNormal,
 			Cmd: command{
 				ActionType: cmdUCastSpell,
 				Spell:      spellMagicSight,
